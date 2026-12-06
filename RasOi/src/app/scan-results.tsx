@@ -1,7 +1,7 @@
 /**
  * B.4 — Review gate before anything touches inventory. Detection results arrive via the
  * `detections` navigation param (JSON array), produced only by the Phase D capture flow
- * (CAMERA_AVAILABLE). With no detections the screen renders an empty state that routes to
+ * (isMirageEnabled in aiConfig.ts — false by default). With no detections the screen renders an empty state that routes to
  * type-to-add — it NEVER shows sample/demo detections.
  * Copy rule (absolute): never say "confidence" or a percentage to the user —
  * say "Not sure about this one." Group headers are "Looks right" / "Not sure about this one".

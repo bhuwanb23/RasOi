@@ -1,11 +1,11 @@
 /**
- * Variant A — camera capture + Mirage analysis. RENDERS ONLY WHEN CAMERA_AVAILABLE = true.
+ * Variant A — camera capture + Mirage analysis. RENDERS ONLY WHEN isMirageEnabled() = true.
  * SPIKE BRANCH (spike/d1-mirage) — UNVERIFIED; master and the demo path do not include this.
  *
  * Native path implemented against the INSTALLED react-native-vision-camera v5.2.5 Nitro API
  * (the spec's snapshot takePhoto is v4 and does not exist). Mirage analysis: capture →
  * analyzeCapturedImage (D.2) → on success, B.4 with detections JSON
- * (needs CAMERA_AVAILABLE + all six gates pass); on failure, B.14 Error 2 with the
+ * (needs isMirageEnabled() + all six gates pass); on failure, B.14 Error 2 with the
  * always-works type-to-add fallback. 10 s auto-cancel → Error 2. The captured frame is
  * the frozen background during analysis; Cancel → type instead is always available.
  * MILLISECONDS NEVER GO TO THE USER.
