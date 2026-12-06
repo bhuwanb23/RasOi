@@ -70,6 +70,37 @@ const corianderSug = getSuggestionsForUncertain('coriander');
 assert(corianderSug.length > 0 && corianderSug.some((x) => /coriander/i.test(x)), 'coriander label → coriander suggestion');
 assert(getSuggestionsForUncertain('zzzqqq xxyy').length === 0, 'gibberish → no suggestions (escape hatch covers)');
 
+console.log('\n[D.6/D.7] AI feature flags + pure Gemini helpers (no network, no device)');
+import { isMirageEnabled, isGeminiEnabled, isOCREnabled, enableGemini, resetAIConfigForTests } from '../src/lib/ai/aiConfig';
+assert(isMirageEnabled() === false && isGeminiEnabled() === false && isOCREnabled() === false, 'ALL AI flags default to false (Tier 1 is the product)');
+enableGemini();
+assert(isGeminiEnabled() === true, 'enableGemini() flips the flag (explicit, in-code — never settable from UI)');
+resetAIConfigForTests();
+assert(isGeminiEnabled() === false, 'resetAIConfigForTests() restores Tier 1 defaults');
+
+import { buildPrompt, parseGeminiRecipe, pickFallbackCuratedRecipe } from '../src/lib/ai/geminiParse';
+const prompt = buildPrompt([{ name: 'Tomato', daysLeft: 2 }, { name: 'Coriander leaves', daysLeft: 0 }]);
+assert(prompt.includes('- Tomato (about 2 day(s) left)') && prompt.includes('- Coriander leaves (about 0 day(s) left)'), 'prompt lists expiring items with days-left');
+assert(prompt.includes('RAW JSON only') && /health or medical claims/i.test(prompt) && /no meat/i.test(prompt), 'prompt carries binding rules (JSON-only, no health claims, vegetarian)');
+
+const good = parseGeminiRecipe('{"name":"Tomato chutney quick","ingredients":[{"name":"Tomato","quantity":"2"}],"steps":["Chop","Blend"],"cook_time_minutes":10,"tags":["Quick"]}');
+assert(good !== null && good.source === 'gemini' && good.tags.includes('unverified') && good.slug.startsWith('gemini-'), 'valid JSON → Recipe tagged gemini+unverified');
+const gFenced = parseGeminiRecipe('```json\n{"name":"Fenced recipe ok","ingredients":[{"name":"Onion","quantity":"1"}],"steps":["Chop"],"cook_time_minutes":5}\n```');
+assert(gFenced !== null && gFenced.name === 'Fenced recipe ok', 'code-fenced JSON is tolerated');
+assert(parseGeminiRecipe('Totally not JSON') === null, 'garbage → null (caller falls back to curated)');
+assert(parseGeminiRecipe('{"name":"No ingredients","steps":["x"],"cook_time_minutes":5}') === null, 'missing ingredients → null');
+assert(parseGeminiRecipe('{"name":"No steps","ingredients":[{"name":"Onion","quantity":"1"}],"cook_time_minutes":5}') === null, 'missing steps → null');
+assert(parseGeminiRecipe('{"name":"' + 'x'.repeat(200) + '","ingredients":[{"name":"Onion","quantity":"1"}],"steps":["Chop"],"cook_time_minutes":5}') === null, 'over-long name → null');
+const manySteps = parseGeminiRecipe(JSON.stringify({ name: 'Many steps recipe', ingredients: [{ name: 'Onion', quantity: '1' }], steps: Array.from({ length: 30 }, (_, i) => 'Step ' + i), cook_time_minutes: 9999 }));
+assert(manySteps !== null && manySteps.steps.length === 20 && manySteps.timeMin === 240, 'steps cap 20; cook time clamped to 240');
+const same = parseGeminiRecipe('{"name":"Deterministic slug","ingredients":[{"name":"Onion","quantity":"1"}],"steps":["Chop"],"cook_time_minutes":5}');
+const same2 = parseGeminiRecipe('{"name":"Deterministic slug","ingredients":[{"name":"Onion","quantity":"1"}],"steps":["Chop"],"cook_time_minutes":5}');
+assert(same !== null && same2 !== null && same.slug === same2.slug, 'same input → same djb2 slug (cache-friendly)');
+const fb = pickFallbackCuratedRecipe([{ name: 'Tomato', daysLeft: 1 }]);
+assert(fb && Array.isArray(fb.ingredients) && fb.ingredients.some((i) => i.foodItemId === 'tomato'), 'curated fallback returns a curated recipe actually using the expiring item');
+const fbEmpty = pickFallbackCuratedRecipe([]);
+assert(fbEmpty && typeof fbEmpty.name === 'string' && fbEmpty.name.length > 0, 'empty input → still returns a valid curated recipe (never null)');
+
 console.log('\nSpike-D (pure logic) verification: ' + (failures === 0 ? 'ALL GREEN' : `${failures} FAILURE(S)`));
 console.log('(Quality of Mirage itself is NOT testable without the demo phone — see D1-mirage-spike-runbook.md gate table.)');
 process.exit(failures === 0 ? 0 : 1);

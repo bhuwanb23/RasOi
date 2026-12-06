@@ -7,6 +7,23 @@ export async function migrateAndSeed(db: SQLiteDatabase): Promise<void> {
   await db.execAsync('PRAGMA journal_mode = WAL;');
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const current = row?.user_version ?? 0;
+  if (current === 5) {
+    // v6 (D.6): ai_recipe_cache — additive cache table for optional Gemini generations.
+    await db.execAsync('BEGIN');
+    try {
+      await db.execAsync(`CREATE TABLE IF NOT EXISTS ai_recipe_cache (
+        ingredient_hash TEXT PRIMARY KEY,
+        recipe_json TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );`);
+      await db.execAsync('PRAGMA user_version = 6;');
+      await db.execAsync('COMMIT');
+    } catch (err) {
+      await db.execAsync('ROLLBACK');
+      throw err;
+    }
+    return migrateAndSeed(db); // re-enter: now current === 6
+  }
   if (current === 4) {
     // v5 (C.4): outcomes.outcome CHECK gains 'still_have' (SQLite cannot ALTER a CHECK —
     // recreate the table, copying every row) + inventory gains muted_until (additive).
@@ -55,7 +72,7 @@ export async function migrateAndSeed(db: SQLiteDatabase): Promise<void> {
     // v2 → v3: category CHECK extended to 'cooked'.
     await db.execAsync('BEGIN');
     try {
-      for (const t of ['outcomes','recipe_history','weekly_summary','inventory','recipes','food_items','settings','meta']) {
+      for (const t of ['outcomes','recipe_history','weekly_summary','inventory','recipes','food_items','settings','meta','ai_recipe_cache']) {
         await db.execAsync(`DROP TABLE IF EXISTS ${t};`);
       }
       await db.execAsync(DDL);

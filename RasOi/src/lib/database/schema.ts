@@ -20,7 +20,9 @@
  *   to avoid a destructive DDL change; nothing reads or writes it.
  * PRAGMA user_version drives migrations (spec); meta keeps seed audit.
  */
-export const USER_VERSION = 5; // v1 = 4 Dec, v2 = 6 Dec (A.6) — both dev-only; dropped by migration
+export const USER_VERSION = 6; // v1 = 4 Dec, v2 = 6 Dec (A.6) — both dev-only; dropped by migration
+// v6 (7 Dec, D.6): ai_recipe_cache TEXT PK — 24 h cache for optional Gemini generations.
+// Additive only; nothing required reads or writes it (Gemini is optional, flag-gated, never auto-called).
 export const DDL = `
 CREATE TABLE IF NOT EXISTS food_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -108,6 +110,11 @@ CREATE TABLE IF NOT EXISTS settings (
 CREATE TABLE IF NOT EXISTS meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ai_recipe_cache (  -- D.6: 24 h cache for optional Gemini generations; never required to exist by app code paths
+  ingredient_hash TEXT PRIMARY KEY,
+  recipe_json TEXT NOT NULL,
+  created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_inventory_status ON inventory(status);
 CREATE INDEX IF NOT EXISTS idx_inventory_expiry ON inventory(estimated_expiry);

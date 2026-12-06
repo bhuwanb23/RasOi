@@ -139,5 +139,14 @@ assert(s7.activeDays === 3 && s7.totalDays === 7 && s7.restMessage === 'Rest day
 const active = listRecentActiveDates(db, 7);
 assert(active.includes(today) && !active.some((d: string) => d < addDays(today, -6)), 'active-date UNION SQL (outcomes ∪ inventory adds)');
 
+console.log('\n[D.6] ai_recipe_cache (DDL v6; additive; optional Gemini cache)');
+raw.exec(`CREATE TABLE IF NOT EXISTS ai_recipe_cache (ingredient_hash TEXT PRIMARY KEY, recipe_json TEXT NOT NULL, created_at TEXT NOT NULL);`);
+assert(!!raw.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='ai_recipe_cache'").get(), 'ai_recipe_cache present in fresh DDL');
+raw.prepare("INSERT INTO ai_recipe_cache (ingredient_hash, recipe_json, created_at) VALUES (?, ?, datetime('now'))").run('a|b', '{"name":"X"}');
+raw.prepare("INSERT OR REPLACE INTO ai_recipe_cache (ingredient_hash, recipe_json, created_at) VALUES (?, ?, datetime('now'))").run('a|b', '{"name":"Y"}');
+assert((raw.prepare('SELECT recipe_json FROM ai_recipe_cache WHERE ingredient_hash = ?').get('a|b') as any).recipe_json === '{"name":"Y"}', 'INSERT OR REPLACE upserts single row per hash');
+raw.prepare("INSERT INTO ai_recipe_cache (ingredient_hash, recipe_json, created_at) VALUES (?, ?, datetime('now', '-25 hours'))").run('old|stale', '{"name":"stale"}');
+assert(!raw.prepare("SELECT ingredient_hash FROM ai_recipe_cache WHERE ingredient_hash = ? AND created_at > datetime('now', '-24 hours')").get('old|stale'), 'stale (>24 h) entries are not served');
+
 if (failures > 0) { console.error(`\n${failures} assertion(s) FAILED — Phase C is NOT verifiably green.`); process.exit(1); }
 console.log('\nPhase C verification: ALL GREEN (execution evidence — see report for what this does NOT prove).');

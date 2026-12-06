@@ -13,6 +13,7 @@ import type { ScoredRecipe } from '../types/engine';
 import type { RecipeHistoryEntry } from '../types/history';
 import { useImpactStore } from './impactStore';
 import { generateRecipeFromExpiring, pickFallbackCuratedRecipe, type ExpiringItemInput } from '../lib/ai/geminiService';
+import { isGeminiEnabled } from '../lib/ai/aiConfig';
 
 let dbRef: SQLiteDatabase | null = null;
 export function registerRecipeDb(db: SQLiteDatabase): void { dbRef = db; }
@@ -73,6 +74,7 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
 
   // Optional Gemini enhancement (A.9). Mandatory curated fallback; never blocks; no UI is wired yet.
   generateGeminiRecipe: async (expiringItems) => {
+    if (!isGeminiEnabled()) { set({ isGenerating: false }); return; } // D.6 — Tier 2 gate; unreachable in default builds
     set({ isGenerating: true });
     try {
       const gemini = await generateRecipeFromExpiring(expiringItems);

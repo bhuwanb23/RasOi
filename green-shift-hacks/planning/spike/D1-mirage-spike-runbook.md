@@ -46,6 +46,13 @@
 - verify:phase-d = execution proof of parsing/mapping/regen only (ALL GREEN). Mirage quality UNTESTABLE without this phone.
 - Extra spike-day step for D.4: shoot 5 REAL packaged-food photos (masala/sugar/rusk/tea/oil) and confirm ≥3 yield parseable dates; if not, D.4 is skipped entirely (no mention, no UI).
 
+## D.6/D.7 status (6 Dec, coded — all flags OFF)
+- aiConfig.ts: mirage/gemini/ocr ALL false by default; flips are in-code one-liners, never UI/env/remote-config.
+- Gemini (D.6): needs a real key in git-ignored .env (GEMINI_API_KEY=... at https://aistudio.google.com/apikey) + ONE verified live call before geminiEnabled flips. Then, on the demo phone only, the B.7 card renders; tap → generate → inline UNVERIFIED recipe; 1 call/5 min, ≤3/session, ≤10/day; 24 h cache (schema v6, ai_recipe_cache).
+- If the key cannot be verified: leave geminiEnabled=false, card never shows, Devpost mentions Gemini under "What's Next" only, with the spec's exact honest wording (no "generates recipes" in What It Does).
+- D.7 = the architecture, not a file: the airplane-mode demo shot (status-bar airplane icon → add items → Use Soon Queue → Cook This First → I cooked this! → Impact Dashboard) is the one video step only the user can record. Target the same take as the main demo.
+- Devpost "What's Next" paragraph (from spec): "We're experimenting with AI-generated recipes via Gemini Flash. In the current build, this requires an internet connection and uses our API key. For a production version, users would bring their own API key, and the feature would be clearly labeled as 'experimental — AI-generated, not verified.' The 30 built-in South Indian recipes work offline and are always the primary experience."
+
 ## Hourly plan (hard boundaries)
 - **08:00–08:45 — SDK reality check.** Read the actual `cactus-react-native` docs/README at the installed version (npm view cactus-react-native versions; repo README; example app). Answer in writing: (a) can the package load Mirage (`.cact` weights / HF Cactus-Compute repo), and HOW? (b) what is the real init/signature for image inference? (c) does it need NPU ("Pro"), and does our phone have one supported by the SDK? If the answer to (a) is **no**: stop; gate 3 fails; jump to "Cut decision" below. Do not burn the window trying to force it.
 - **08:45–09:30 — Install + build.** In the throwaway spike branch (NOT master; `spike/d1-mirage` off latest master `5df4046`): `npx expo install cactus-react-native react-native-nitro-modules` → `npx expo prebuild` → `eas build --profile development --platform android` (internal APK to the demo phone). **Gate 1** (install & build succeeds) is decided here — if prebuild or EAS fails twice, cut.

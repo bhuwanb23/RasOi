@@ -17,6 +17,7 @@ import { useAppStore } from '../stores/appStore';
 import { refreshNotificationSchedules } from '../lib/engines/notificationScheduler';
 import { palette, spacing } from '../theme';
 import { LABEL_OFFLINE_OK } from '../lib/utils/constants';
+import { isMirageEnabled, isGeminiEnabled } from '../lib/ai/aiConfig';
 import type { StorageClass } from '../types/food';
 
 const MUT = '#6B6B60';
@@ -101,9 +102,15 @@ export default function SettingsScreen() {
           </Text>
 
           <Text variant="labelLarge" style={SECTION_LABEL}>AI vision model</Text>
-          <Text variant="bodyMedium" style={{ color: '#1A1A1A' }}>
-            None in this build. A Mirage (Cactus Compute) on-device test was run 4 Dec 2026 and rejected: the OCR failed on a synthetic label and produce was unidentified; the model has no Indic support. There is no on-device scanner here, and the demo does not depend on one.
-          </Text>
+          {isMirageEnabled() ? (
+            <Text variant="bodyMedium" style={{ color: '#1A1A1A' }}>
+              Experimental in this build: Mirage (Cactus Compute) on-device vision, activated only after passing its on-device spike gates. AI output can be wrong — treat it as a guess (“We think this is…”), never as truth. The scanner is never required: Type-to-Add always works.
+            </Text>
+          ) : (
+            <Text variant="bodyMedium" style={{ color: '#1A1A1A' }}>
+              None in this build. A Mirage (Cactus Compute) on-device test was run 4 Dec 2026 and rejected: the OCR failed on a synthetic label and produce was unidentified; the model has no Indic support. There is no on-device scanner here, and the demo does not depend on one.
+            </Text>
+          )}
 
           <Text variant="labelLarge" style={SECTION_LABEL}>Recipe scoring</Text>
           <Text variant="bodyMedium" style={{ color: '#1A1A1A' }}>
@@ -112,7 +119,7 @@ export default function SettingsScreen() {
 
           <Text variant="labelLarge" style={SECTION_LABEL}>Recipe generation</Text>
           <Text variant="bodyMedium" style={{ color: '#1A1A1A' }}>
-            Optional extra (A.9): Gemini Flash by Google. Recipes it generates are AI-generated. Not verified by a chef. Use your judgment. The app never depends on it — the 30 curated recipes always work offline.
+            Optional extra (A.9 + D.6): Gemini Flash by Google{isGeminiEnabled() ? ' — enabled in this build' : ' — not enabled in this build'}. Recipes it generates are AI-generated. Not verified by a chef. Use your judgment. Requires internet; rate-limited client-side; cached 24 h. The app never depends on it — the 30 curated recipes always work offline.
           </Text>
         </View>
 

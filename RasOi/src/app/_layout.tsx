@@ -12,6 +12,7 @@ import { ErrorFallback } from '../components/common/ErrorFallback';
 import { migrateAndSeed } from '../lib/database/migrations';
 import { registerInventoryDb, useInventoryStore } from '../stores/inventoryStore';
 import { registerRecipeDb, registerInventoryRefresh } from '../stores/recipeStore';
+import { registerGeminiDb } from '../lib/ai/geminiService';
 import { registerImpactDb, useImpactStore } from '../stores/impactStore';
 import { useRecipeStore } from '../stores/recipeStore';
 import { registerNotificationDb, registerNotificationTask, refreshNotificationSchedules, cleanupMutes } from '../lib/engines/notificationScheduler';
@@ -21,6 +22,7 @@ async function initAndRegister(db: Parameters<typeof migrateAndSeed>[0]): Promis
   await migrateAndSeed(db);
   registerInventoryDb(db);
   registerRecipeDb(db);
+  registerGeminiDb(db);                                   // D.6 — SQLite 24 h cache for optional Gemini (no-ops safely if table missing)
   registerImpactDb(db);
   registerInventoryRefresh(() => useInventoryStore.getState().loadFromDB());   // post-cook cache refresh (no store import cycle)
   registerNotificationDb(db);                                                  // C.7 — scheduler reads the same DB

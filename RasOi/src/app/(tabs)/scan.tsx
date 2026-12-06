@@ -1,18 +1,17 @@
 /**
  * B.3 — Scan tab. Demo-safe by default.
- * CAMERA_AVAILABLE flips to true ONLY in Phase D, after the on-device spike passes —
- * never without testing on the actual demo phone. Until then this tab IS the
- * Type-to-Add screen (Variant B): a fully working screen, no broken tab, no error state.
+ * The camera Variant A renders ONLY when isMirageEnabled() is true — set in src/lib/ai/aiConfig.ts,
+ * which happens ONLY after the on-device spike passes on the demo phone (never casually, never remotely).
+ * Until then this tab IS the Type-to-Add screen (Variant B): a fully working screen, no broken tab, no error state.
  */
 import ManualAddScreen from '../manual-add';
 import { ErrorState } from '../../components/common/ErrorState';
 import { useRouter } from 'expo-router';
-
-const CAMERA_AVAILABLE = false; // Phase D decision — do not flip casually
+import { isMirageEnabled } from '../../lib/ai/aiConfig';
 
 export default function ScanScreen() {
   const router = useRouter();
-  if (!CAMERA_AVAILABLE) return <ManualAddScreen />;
+  if (!isMirageEnabled()) return <ManualAddScreen />;
 
   // Variant A (camera). Lazy-required so the demo build never evaluates
   // vision-camera modules until the Phase D spike proves them on-device.
