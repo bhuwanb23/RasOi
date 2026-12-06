@@ -6,9 +6,10 @@
 import { create } from 'zustand';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import {
-  listInventory, addInventoryItem, logOutcome,
-  type InventoryRow, type NewInventoryEntry,
+  listInventory, addInventoryItem, logOutcome as logOutcomeQuery, undoOutcome as undoOutcomeQuery,
+  type InventoryRow, type NewInventoryEntry, type LogOutcomeResult,
 } from '../lib/database/queries';
+import { useImpactStore } from './impactStore';
 import type { OutcomeKind } from '../types/inventory';
 import { todayISO, addDays } from '../lib/utils/dateHelpers';
 
@@ -27,7 +28,10 @@ interface InventoryState {
   addItem: (entry: Omit<NewInventoryEntry, 'addedVia'> & { addedVia?: NewInventoryEntry['addedVia'] }) => number | null;
   updateItem: (id: number, fields: Partial<Pick<InventoryRow, 'quantity_g' | 'storage_method' | 'estimated_expiry'>>) => void;
   removeItem: (id: number) => void;
-  logOutcome: (id: number, outcome: OutcomeKind, recipeSlug?: string) => void;
+  /** C.4 — logs an outcome, writes are idempotent; returns outcomeId/undoToken. Recomputes tallies. */
+  logOutcome: (id: number, outcome: OutcomeKind, recipeSlug?: string) => LogOutcomeResult | null;
+  /** C.4 — undoes an outcome (5 s window, UI-enforced); restores derivable state; recomputes tallies. */
+  undoOutcome: (outcomeId: number) => boolean;
   refreshExpiring: () => void;
 }
 
@@ -90,13 +94,27 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
   },
 
   logOutcome: (id, outcome, recipeSlug) => {
-    if (!dbRef) return;
+    if (!dbRef) return null;
     let recipeId: number | null = null;
     if (recipeSlug) {
       recipeId = dbRef.getFirstSync<{ id: number }>('SELECT id FROM recipes WHERE slug = ?', [recipeSlug])?.id ?? null;
     }
-    logOutcome(dbRef, id, outcome, recipeId);
-    get().loadFromDB();
+    const result = logOutcomeQuery(dbRef, id, outcome, recipeId);   // idempotent inside
+    if (!result.alreadyLogged) {
+      get().loadFromDB();
+      useImpactStore.getState().loadAllStats();                     // recalc all stickiness: week/allTime/weeks/streak
+    }
+    return result;
+  },
+
+  undoOutcome: (outcomeId) => {
+    if (!dbRef) return false;
+    const ok = undoOutcomeQuery(dbRef, outcomeId);
+    if (ok) {
+      get().loadFromDB();
+      useImpactStore.getState().loadAllStats();
+    }
+    return ok;
   },
 
   refreshExpiring: () => {

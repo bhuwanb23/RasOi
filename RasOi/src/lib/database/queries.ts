@@ -103,31 +103,126 @@ export function atRiskCount(db: SQLiteDatabase, withinDays = 4): number {
   )?.n ?? 0;
 }
 
-const OUTCOME_STATUS: Record<OutcomeKind, 'used' | 'frozen' | 'tossed' | null> = {
-  used: 'used',
-  frozen: 'frozen',
-  tossed: 'tossed',
-  partial_used: null, // unknown portion — stays active; nothing counted as resolved
-};
+/**
+ * C.4 — outcome logging. Idempotent, sync (the whole DB layer is sync).
+ *
+ * Spec corrections vs the supplied C.4 text (each documented in decision-log "latest, 17"):
+ *  - 'still_have' is reinstated as an outcome row (schema v5 CHECK). It carries
+ *    kg = 0 / ₹ = 0 / CO₂e = 0 (calculateOutcomeImpact), status stays 'active', and it
+ *    stamps inventory.muted_until = today + 2 days (reminder delay; C.7 consumes it).
+ *    Snoozes never make food "fresh" — estimated_expiry is NOT extended.
+ *  - 'frozen' keeps status = 'active' and switches storage_method to 'freezer'
+ *    (spec Step 5) — the A.8 scaffold set status='frozen', which hid the item from the
+ *    active list and broke the freeze → cook-later path. estimated_expiry is recomputed
+ *    from the FREEZER lifetime only. The C.1 counter-fallback is NOT applied here
+ *    ("your frozen tomato expires in 3 days" would misinform); NULL lifetime → NULL expiry.
+ *  - kg_involved / kg_counted are GRAMS (C.3). The pre-existing code stored kg — fixed.
+ *  - estimated_expiry base date for the freeze recalc = the item's ORIGINAL added_date
+ *    (spec is literal: "recalculate estimated_expiry using freezer shelf life").
+ */
 
-export function logOutcome(db: SQLiteDatabase, inventoryId: number, outcome: OutcomeKind, associatedRecipeId?: number | null): void {
+export interface LogOutcomeResult {
+  outcomeId: number | null;   // null when the log was a no-op (already terminal)
+  undoToken: string | null;   // `undo-<id>-<epoch>`; null on no-op
+  alreadyLogged: boolean;     // true when the item was already terminal (no write happened)
+}
+
+const TERMINAL_STATUS = new Set(['used', 'tossed', 'expired']);
+
+export function logOutcome(
+  db: SQLiteDatabase,
+  inventoryId: number,
+  outcome: OutcomeKind,
+  associatedRecipeId?: number | null,
+): LogOutcomeResult {
   const nowIso = new Date().toISOString();
-  const item = db.getFirstSync<{ quantity_g: number; price: number | null; co2e: number | null }>(
-    `SELECT i.quantity_g, f.price_per_unit_inr AS price, f.co2e_per_kg AS co2e
+
+  // Step 1 — idempotency: used/tossed/expired are terminal. 'frozen' keeps the item
+  // active (storage flip only), so used-after-freeze is naturally allowed (the
+  // "frozen → used relog" case dissolves into normal operation).
+  const current = db.getFirstSync<{ status: string; added_date: string; storage_method: StorageClass }>(
+    'SELECT status, added_date, storage_method FROM inventory WHERE id = ?',
+    [inventoryId]
+  );
+  if (!current) return { outcomeId: null, undoToken: null, alreadyLogged: false };
+  if (TERMINAL_STATUS.has(current.status)) {
+    const existing = db.getFirstSync<{ id: number }>(
+      'SELECT id FROM outcomes WHERE inventory_id = ? ORDER BY id DESC LIMIT 1',
+      [inventoryId]
+    );
+    return { outcomeId: existing?.id ?? null, undoToken: null, alreadyLogged: true };
+  }
+
+  // Step 2 — food item for price/CO₂e (may be null for free-text items)
+  const item = db.getFirstSync<{ quantity_g: number; food_item_slug: string | null; price: number | null; co2e: number | null }>(
+    `SELECT i.quantity_g, f.slug AS food_item_slug, f.price_per_unit_inr AS price, f.co2e_per_kg AS co2e
        FROM inventory i LEFT JOIN food_items f ON f.id = i.food_item_id WHERE i.id = ?`,
     [inventoryId]
   );
-  // C.3 engine — grams verbatim; frozen counts as used for kg_counted but carries 0 ₹/CO₂e
-  // (food not consumed yet); tossed/partial_used carry 0 of everything.
+
+  // Step 3 — per-item impact (C.3 engine)
   const impact = calculateOutcomeImpact(outcome, item?.quantity_g ?? 0, item?.price, item?.co2e);
 
-  db.runSync(
+  // Step 4 — insert the outcome row
+  const res = db.runSync(
     `INSERT INTO outcomes (inventory_id, outcome, outcome_date, kg_involved, kg_counted, rupee_value_est, co2e_scenario_kg, associated_recipe_id, created_at)
      VALUES (?,?,?,?,?,?,?,?,?)`,
     [inventoryId, outcome, todayISO(), impact.kgInvolved, impact.kgCounted, impact.rupeeValue, impact.co2eValue, associatedRecipeId ?? null, nowIso]
   );
-  const newStatus = OUTCOME_STATUS[outcome];
-  if (newStatus) db.runSync("UPDATE inventory SET status = ?, updated_at = ? WHERE id = ?", [newStatus, nowIso, inventoryId]);
+  const outcomeId = Number(res.lastInsertRowId);
+
+  // Step 5 — inventory status / snooze
+  if (outcome === 'used' || outcome === 'tossed') {
+    db.runSync('UPDATE inventory SET status = ?, updated_at = ? WHERE id = ?', [outcome, nowIso, inventoryId]);
+  } else if (outcome === 'frozen') {
+    // Stay active, move storage, recompute expiry from the FREEZER lifetime only.
+    // No counter fallback here — null freezer lifetime → null expiry (unknown, not guessed).
+    const seedItem = item?.food_item_slug ? FOOD_BY_SLUG.get(item.food_item_slug) : undefined;
+    const freezerDays = seedItem?.shelfLifeFreezerDays ?? null;
+    const newExpiry = freezerDays != null ? addDays(current.added_date, Math.round(freezerDays)) : null;
+    db.runSync("UPDATE inventory SET storage_method = 'freezer', estimated_expiry = ?, updated_at = ? WHERE id = ?", [newExpiry, nowIso, inventoryId]);
+  } else if (outcome === 'still_have') {
+    db.runSync('UPDATE inventory SET muted_until = ?, updated_at = ? WHERE id = ?', [addDays(todayISO(), 2), nowIso, inventoryId]);
+  }
+  // partial_used: status stays active, nothing else changes (unknown portion).
+
+  return { outcomeId, undoToken: `undo-${outcomeId}-${Date.now()}`, alreadyLogged: false };
+}
+
+/**
+ * Undo an outcome within the 5 s window (UI-enforced). Deletes the outcome row and
+ * reverses inventory to a derivable state:
+ *   used/tossed → status 'active' (expiry untouched by the original action)
+ *   frozen      → status 'active'; storage_method STAYS 'freezer' (the pre-freeze value
+ *                 exists nowhere — we will not invent it); expiry recomputed with the
+ *                 same freezer-only rule (null when no data)
+ *   still_have  → outcome row deleted, muted_until cleared
+ *   partial_used→ outcome row deleted (item was never touched)
+ */
+export function undoOutcome(db: SQLiteDatabase, outcomeId: number): boolean {
+  const o = db.getFirstSync<{ id: number; inventory_id: number; outcome: OutcomeKind }>(
+    'SELECT id, inventory_id, outcome FROM outcomes WHERE id = ?',
+    [outcomeId]
+  );
+  if (!o) return false;
+  const nowIso = new Date().toISOString();
+  db.runSync('DELETE FROM outcomes WHERE id = ?', [outcomeId]);
+
+  if (o.outcome === 'used' || o.outcome === 'tossed') {
+    db.runSync("UPDATE inventory SET status = 'active', updated_at = ? WHERE id = ?", [nowIso, o.inventory_id]);
+  } else if (o.outcome === 'frozen') {
+    const row = db.getFirstSync<{ added_date: string; food_item_slug: string | null }>(
+      `SELECT i.added_date, f.slug AS food_item_slug FROM inventory i LEFT JOIN food_items f ON f.id = i.food_item_id WHERE i.id = ?`,
+      [o.inventory_id]
+    );
+    const seedItem = row?.food_item_slug ? FOOD_BY_SLUG.get(row.food_item_slug) : undefined;
+    const freezerDays = seedItem?.shelfLifeFreezerDays ?? null;
+    const newExpiry = freezerDays != null && row ? addDays(row.added_date, Math.round(freezerDays)) : null;
+    db.runSync("UPDATE inventory SET status = 'active', estimated_expiry = ?, updated_at = ? WHERE id = ?", [newExpiry, nowIso, o.inventory_id]);
+  } else if (o.outcome === 'still_have') {
+    db.runSync('UPDATE inventory SET muted_until = NULL, updated_at = ? WHERE id = ?', [nowIso, o.inventory_id]);
+  }
+  return true;
 }
 
 /** Outcome rows for the C.3 engine — stored write-time values + CO₂e-factor coverage flag. */

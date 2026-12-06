@@ -44,6 +44,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "better-sqlite3": "^12.11.1",
     "eas-cli": "^28.2.0",
     "typescript": "~6.0.3"
   },

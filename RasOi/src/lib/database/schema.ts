@@ -12,9 +12,12 @@
  * v3 (6 Dec, A.7): food category CHECK extended with 'cooked' (10 cooked-dish seed items).
  * v4 (6 Dec, C.1): inventory.user_reduce_days INTEGER NOT NULL DEFAULT 0 (user's own
  *   −1/−2 day caution control — the replacement for the withdrawn seasonal multipliers).
+ * v5 (6 Dec, C.4): outcomes.outcome CHECK extended with 'still_have' (reinstated by the
+ *   C.3/C.4 specs — snooze IS an outcome row, zero kg/₹/CO₂e, status stays 'active');
+ *   inventory.muted_until TEXT NULL (delays the next reminder for that item by +2 days).
  * PRAGMA user_version drives migrations (spec); meta keeps seed audit.
  */
-export const USER_VERSION = 4; // v1 = 4 Dec, v2 = 6 Dec (A.6) — both dev-only; dropped by migration
+export const USER_VERSION = 5; // v1 = 4 Dec, v2 = 6 Dec (A.6) — both dev-only; dropped by migration
 export const DDL = `
 CREATE TABLE IF NOT EXISTS food_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -44,13 +47,14 @@ CREATE TABLE IF NOT EXISTS inventory (
   estimated_expiry TEXT,
   tip_applied INTEGER NOT NULL DEFAULT 0,
   user_reduce_days INTEGER NOT NULL DEFAULT 0,  -- C.1: user's own −N days caution; 0 default
+  muted_until TEXT,                            -- C.4: next reminder suppressed until this date ("still have" snooze)
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS outcomes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   inventory_id INTEGER NOT NULL REFERENCES inventory(id),
-  outcome TEXT NOT NULL CHECK (outcome IN ('used','frozen','tossed','partial_used')),
+  outcome TEXT NOT NULL CHECK (outcome IN ('used','frozen','tossed','partial_used','still_have')),
   outcome_date TEXT NOT NULL,
   kg_involved REAL NOT NULL DEFAULT 0,          -- grams (C.3 spec: 'stored in grams')
   kg_counted REAL NOT NULL DEFAULT 0,          -- grams; same as kg_involved for used/frozen; 0 for tossed/partial_used

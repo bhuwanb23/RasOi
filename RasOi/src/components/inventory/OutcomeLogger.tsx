@@ -3,7 +3,8 @@
  * Tossed is ALWAYS neutral grey — never red, no sad face, no follow-up question.
  * "Still have" snoozes the reminder +2 days (not an outcome; item stays active).
  * "No worries either way." is load-bearing copy — do not soften or cute it up.
- * Persistence is Phase C (inventoryStore.logOutcome); nothing writes here yet.
+ * Persistence is WIRED at the store layer (inventoryStore.logOutcome / undoOutcome, C.4,
+ * idempotent + verified). The Phase B shell screens don't call it yet — they snackbar the demo.
  */
 import { View } from 'react-native';
 import { Text, Portal, Modal, Snackbar } from 'react-native-paper';

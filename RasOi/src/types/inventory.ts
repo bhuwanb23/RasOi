@@ -13,7 +13,7 @@ export interface InventoryItem {
   estimatedExpiry: string | null; // ISO date, ESTIMATE ONLY
   status: InventoryStatus;
 }
-export type OutcomeKind = 'used' | 'frozen' | 'tossed' | 'partial_used';
+export type OutcomeKind = 'used' | 'frozen' | 'tossed' | 'partial_used' | 'still_have';
 export interface Outcome {
   id: number;
   inventoryItemId: number;

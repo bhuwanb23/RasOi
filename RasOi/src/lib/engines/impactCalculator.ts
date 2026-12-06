@@ -7,9 +7,10 @@
  *    were renamed in Phase A to honest names (`rupee_value_est`, `co2e_scenario_kg`).
  *    Aggregation happens in TypeScript over stored write-time values; there is no read-time
  *    price join to drift.
- *  - `still_have` does not exist in this DB (A.6 removed it; "Still have" is a snooze, not an
- *    outcome). itemsTotal = ALL outcome rows (used+frozen+tossed+partial_used). `partial_used`
- *    exists, is counted in itemsTotal, and contributes 0 kg/₹/CO₂e — unknown portion.
+ *  - `still_have` was reinstated in C.4 (schema v5): it IS an outcome row (carries no
+ *    kg/₹/CO₂e; status stays 'active'; the item can be logged again). itemsTotal = ALL
+ *    outcome rows (used+frozen+tossed+partial_used+still_have). `partial_used` contributes
+ *    0 kg/₹/CO₂e — unknown portion.
  *  - Frozen contributes to itemsUsed (positive action) but NOT to foodCookedRupees or
  *    co2eHigh — the food hasn't been consumed yet. When a frozen item is later logged
  *    "used", that write computes its values. The pre-existing logOutcome counted frozen
@@ -25,7 +26,7 @@
  *    Approximation, disclosed — milk quantities are small in this app.
  */
 
-export type ImpactOutcome = 'used' | 'frozen' | 'tossed' | 'partial_used';
+export type ImpactOutcome = 'used' | 'frozen' | 'tossed' | 'partial_used' | 'still_have';
 
 export interface OutcomeImpact {
   /** grams, verbatim from inventory.quantity_g */
