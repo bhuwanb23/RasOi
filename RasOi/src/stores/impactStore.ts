@@ -1,32 +1,28 @@
 /**
- * A.8 spec — impact cache. SQLite = truth. HONEST NAMES ONLY:
- * totalKgCounted / totalValueEstInr / totalCo2eScenarioKgMax — never "saved/avoided".
- * streakDays is persisted (forgiving streak); everything else recomputes from SQLite.
+ * A.8 spec — impact cache, rebuilt on the C.3 engine (6 Dec 2026). SQLite = truth.
+ * HONEST NAMES ONLY: never "saved/avoided". Scenario CO₂e is reported as [0, high] —
+ * the low bound is ALWAYS 0.0 (0% displacement = zero avoided emissions).
+ * streakDays is persisted (forgiving); everything else recomputes from SQLite on demand.
  */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { mmkvZustandStorage } from '../lib/mmkv';
-import { getImpactRaw } from '../lib/database/queries';
+import { listOutcomeRecords } from '../lib/database/queries';
+import { summarizeOutcomes, type ImpactSummary, type OutcomeRecord } from '../lib/engines/impactCalculator';
 import { todayISO, addDays } from '../lib/utils/dateHelpers';
-import type { WeeklySummaryRow } from '../types/history';
 
 let dbRef: SQLiteDatabase | null = null;
 export function registerImpactDb(db: SQLiteDatabase): void { dbRef = db; }
 
-interface ImpactState {
-  totalKgCounted: number;
-  totalValueEstInr: number;      // "value of food cooked from stock (est.)"
-  totalCo2eScenarioKgMax: number; // 0–100% displacement scenario ceiling
-  totalItemsTracked: number;     // items captured
-  usedPercentage: number;        // used / max(1, used+frozen+tossed) — of resolved items
-  weeklyData: WeeklySummaryRow[];
-  streakDays: number;            // persisted (MMKV)
-  loadAllStats: () => void;
-  loadWeeklyData: () => void;
-  recalculateFromDB: () => void;
-  updateStreak: () => void;
+export interface WeekTally {
+  weekOf: string;    // ISO Monday of the week
+  used: number;      // used + frozen (positive actions)
+  frozen: number;
+  tossed: number;
 }
+
+const EMPTY_SUMMARY: ImpactSummary = summarizeOutcomes([]);
 
 function isoWeekStart(isoDate: string): string {
   const d = new Date(isoDate + 'T00:00:00Z');
@@ -35,66 +31,54 @@ function isoWeekStart(isoDate: string): string {
   return d.toISOString().slice(0, 10);
 }
 
+interface ImpactState {
+  thisWeek: ImpactSummary;
+  allTime: ImpactSummary;
+  weeks: WeekTally[];        // most recent first, weeks with ≥1 outcome only, cap 4
+  streakDays: number;        // persisted (MMKV), forgiving
+  loadAllStats: () => void;
+  updateStreak: () => void;
+}
+
 export const useImpactStore = create<ImpactState>()(
   persist(
     (set, get) => ({
-      totalKgCounted: 0,
-      totalValueEstInr: 0,
-      totalCo2eScenarioKgMax: 0,
-      totalItemsTracked: 0,
-      usedPercentage: 0,
-      weeklyData: [],
+      thisWeek: EMPTY_SUMMARY,
+      allTime: EMPTY_SUMMARY,
+      weeks: [],
       streakDays: 0,
 
       loadAllStats: () => {
         if (!dbRef) return;
-        const t = getImpactRaw(dbRef);
-        const resolved = t.itemsUsed + t.itemsFrozen + t.itemsTossed;
-        set({
-          totalKgCounted: t.kgCounted,
-          totalValueEstInr: t.valueFoodUsedInr,
-          totalCo2eScenarioKgMax: t.co2eScenarioKgMax,
-          totalItemsTracked: t.itemsCaptured,
-          usedPercentage: resolved > 0 ? Math.round(((t.itemsUsed + t.itemsFrozen) / resolved) * 100) : 0,
-        });
-        get().loadWeeklyData();
-      },
+        const rows = listOutcomeRecords(dbRef);
+        const weekStart = isoWeekStart(todayISO());
+        const inWeek = (r: OutcomeRecord) => isoWeekStart(r.outcomeDate) === weekStart;
+        const thisWeek = summarizeOutcomes(rows.filter(inWeek));
+        const allTime = summarizeOutcomes(rows);
 
-      // Last 4 ISO weeks bucketed in memory (weekly_summary table is populated by Phase C).
-      loadWeeklyData: () => {
-        if (!dbRef) return;
-        const since = addDays(todayISO(), -28);
-        const rows = dbRef.getAllSync<{ outcome_date: string; outcome: string; kg: number; value: number; co2e: number }>(
-          `SELECT outcome_date, outcome, kg_counted AS kg, rupee_value_est AS value, co2e_scenario_kg AS co2e
-             FROM outcomes WHERE outcome_date >= ?`,
-          [since]
-        );
-        const buckets = new Map<string, WeeklySummaryRow>();
+        // Weekly tally: last 4 ISO weeks that contain ≥1 outcome, most recent first.
+        const buckets = new Map<string, WeekTally>();
         for (const r of rows) {
-          const wk = isoWeekStart(r.outcome_date);
-          const b = buckets.get(wk) ?? { weekStart: wk, totalItemsTracked: 0, itemsUsed: 0, itemsFrozen: 0, itemsTossed: 0, totalKgCounted: 0, totalValueEstInr: 0, totalCo2eScenarioKg: 0, streakDays: 0 };
-          b.totalItemsTracked += 1;
-          if (r.outcome === 'used') b.itemsUsed += 1;
-          else if (r.outcome === 'frozen') b.itemsFrozen += 1;
-          else if (r.outcome === 'tossed') b.itemsTossed += 1;
-          b.totalKgCounted += r.kg;
-          b.totalValueEstInr += r.value;
-          b.totalCo2eScenarioKg += r.co2e;
+          const wk = isoWeekStart(r.outcomeDate);
+          const b = buckets.get(wk) ?? { weekOf: wk, used: 0, frozen: 0, tossed: 0 };
+          if (r.outcome === 'used') { b.used += 1; }
+          else if (r.outcome === 'frozen') { b.used += 1; b.frozen += 1; }
+          else if (r.outcome === 'tossed') { b.tossed += 1; }
           buckets.set(wk, b);
         }
-        set({ weeklyData: [...buckets.values()].sort((a, b) => a.weekStart.localeCompare(b.weekStart)) });
+        const weeks = [...buckets.values()]
+          .sort((a, b) => b.weekOf.localeCompare(a.weekOf))
+          .slice(0, 4);
+        set({ thisWeek, allTime, weeks });
+        get().updateStreak();
       },
-
-      recalculateFromDB: () => get().loadAllStats(),
 
       // Forgiving streak: consecutive weeks with ≥1 "used" outcome. Rest weeks are allowed;
       // the current in-progress week never breaks the chain.
       updateStreak: () => {
         if (!dbRef) return;
-        const rows = dbRef.getAllSync<{ d: string }>(
-          "SELECT DISTINCT outcome_date AS d FROM outcomes WHERE outcome = 'used'"
-        );
-        const weekSet = new Set(rows.map((r) => isoWeekStart(r.d)));
+        const rows = listOutcomeRecords(dbRef).filter((r) => r.outcome === 'used');
+        const weekSet = new Set(rows.map((r) => isoWeekStart(r.outcomeDate)));
         let streak = 0;
         let cursor = isoWeekStart(todayISO());
         if (!weekSet.has(cursor)) cursor = isoWeekStart(addDays(cursor, -7)); // current week pending — don't break streak

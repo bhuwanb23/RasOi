@@ -2,6 +2,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { addDays, todayISO } from '../utils/dateHelpers';
 import { calculateShelfLife } from '../engines/shelfLife';
+import { calculateOutcomeImpact, type OutcomeRecord } from '../engines/impactCalculator';
 import { FOOD_ITEMS } from '../data/foodItems';
 import type { RecipeIngredient } from '../engines/recipeScoring';
 import type { StorageClass } from '../../types/food';
@@ -116,61 +117,42 @@ export function logOutcome(db: SQLiteDatabase, inventoryId: number, outcome: Out
        FROM inventory i LEFT JOIN food_items f ON f.id = i.food_item_id WHERE i.id = ?`,
     [inventoryId]
   );
-  const kg = (item?.quantity_g ?? 0) / 1000;
-  const counts = outcome === 'used' || outcome === 'frozen';
-  const kgCounted = counts ? kg : 0;                       // tossed/partial: 0 — never "saved"
-  const rupee = counts && item?.price != null ? kg * item.price : 0;
-  const co2e = counts && item?.co2e != null ? kg * item.co2e : 0;
+  // C.3 engine — grams verbatim; frozen counts as used for kg_counted but carries 0 ₹/CO₂e
+  // (food not consumed yet); tossed/partial_used carry 0 of everything.
+  const impact = calculateOutcomeImpact(outcome, item?.quantity_g ?? 0, item?.price, item?.co2e);
 
   db.runSync(
     `INSERT INTO outcomes (inventory_id, outcome, outcome_date, kg_involved, kg_counted, rupee_value_est, co2e_scenario_kg, associated_recipe_id, created_at)
      VALUES (?,?,?,?,?,?,?,?,?)`,
-    [inventoryId, outcome, todayISO(), kg, kgCounted, rupee, co2e, associatedRecipeId ?? null, nowIso]
+    [inventoryId, outcome, todayISO(), impact.kgInvolved, impact.kgCounted, impact.rupeeValue, impact.co2eValue, associatedRecipeId ?? null, nowIso]
   );
   const newStatus = OUTCOME_STATUS[outcome];
   if (newStatus) db.runSync("UPDATE inventory SET status = ?, updated_at = ? WHERE id = ?", [newStatus, nowIso, inventoryId]);
 }
 
-export interface ImpactRaw {
-  itemsCaptured: number; itemsUsed: number; itemsFrozen: number; itemsTossed: number; itemsPartialUsed: number;
-  valueFoodUsedInr: number;         // used/frozen outcomes only — "value of food cooked from stock (est.)"
-  kgCounted: number;
-  co2eScenarioKgMax: number;        // Σ kg × OWID factor; displacement 0–100% → reported as range [0, max]
-  usedWithoutCO2eFactor: number;    // used rows missing a verified factor — excluded, never guessed
-}
-
-export function getImpactRaw(db: SQLiteDatabase, periodDays?: number): ImpactRaw {
-  const since = periodDays ? addDays(todayISO(), -periodDays) : null;
-  const params: string[] = since ? [since] : [];
-  const whereDate = (col: string) => (since ? ` AND ${col} >= ?` : '');
-
-  const captured = db.getFirstSync<{ n: number }>(
-    `SELECT COUNT(*) AS n FROM inventory WHERE 1=1${whereDate('added_date')}`, params
-  )?.n ?? 0;
-
-  const rows = db.getAllSync<{ outcome: string; rupee: number; co2e: number; no_factor: number }>(
-    `SELECT o.outcome AS outcome, o.rupee_value_est AS rupee, o.co2e_scenario_kg AS co2e,
-            (f.co2e_per_kg IS NULL) AS no_factor
+/** Outcome rows for the C.3 engine — stored write-time values + CO₂e-factor coverage flag. */
+export function listOutcomeRecords(db: SQLiteDatabase): OutcomeRecord[] {
+  const rows = db.getAllSync<{
+    outcome: string; outcomeDate: string; kgInvolved: number; kgCounted: number;
+    rupeeValueEst: number; co2eScenarioKg: number; hadFactor: number;
+  }>(
+    `SELECT o.outcome AS outcome, o.outcome_date AS outcomeDate,
+            o.kg_involved AS kgInvolved, o.kg_counted AS kgCounted,
+            o.rupee_value_est AS rupeeValueEst, o.co2e_scenario_kg AS co2eScenarioKg,
+            (f.co2e_per_kg IS NOT NULL) AS hadFactor
        FROM outcomes o
        JOIN inventory i ON i.id = o.inventory_id
-       LEFT JOIN food_items f ON f.id = i.food_item_id
-      WHERE 1=1${whereDate('o.outcome_date')}`,
-    params
+       LEFT JOIN food_items f ON f.id = i.food_item_id`
   );
-
-  const t: ImpactRaw = { itemsCaptured: captured, itemsUsed: 0, itemsFrozen: 0, itemsTossed: 0, itemsPartialUsed: 0, valueFoodUsedInr: 0, kgCounted: 0, co2eScenarioKgMax: 0, usedWithoutCO2eFactor: 0 };
-  for (const r of rows) {
-    if (r.outcome === 'used') t.itemsUsed += 1;
-    else if (r.outcome === 'frozen') t.itemsFrozen += 1;
-    else if (r.outcome === 'tossed') t.itemsTossed += 1;
-    else if (r.outcome === 'partial_used') t.itemsPartialUsed += 1;
-    if (r.outcome === 'used' || r.outcome === 'frozen') {
-      t.valueFoodUsedInr += r.rupee;
-      t.co2eScenarioKgMax += r.co2e;
-      if (r.no_factor) t.usedWithoutCO2eFactor += 1;
-    }
-  }
-  return t;
+  return rows.map((r) => ({
+    outcome: r.outcome as OutcomeRecord['outcome'],
+    outcomeDate: r.outcomeDate,
+    kgInvolved: r.kgInvolved,
+    kgCounted: r.kgCounted,
+    rupeeValueEst: r.rupeeValueEst,
+    co2eScenarioKg: r.co2eScenarioKg,
+    hadCo2eFactor: r.hadFactor === 1,
+  }));
 }
 
 // ── C.2 recipe scoring support ──────────────────────────────────────────────────

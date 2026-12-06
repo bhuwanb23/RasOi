@@ -8,6 +8,7 @@ import { ScrollView, View } from 'react-native';
 import { Text, Appbar, Card, List, Button, Chip, IconButton } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useRecipeStore } from '../../stores/recipeStore';
+import { useImpactStore } from '../../stores/impactStore';
 import { palette, spacing } from '../../theme';
 import { UrgencyChip } from '../../components/common/UrgencyChip';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -26,11 +27,6 @@ const SHELL_USE_SOON = [
 ];
 const SHELL_EXTRA_COUNT = 2;
 
-const SHELL_IMPACT_TEASER = {
-  itemsUsed: 4, itemsTotal: 7,
-  foodCooked: 180,
-  co2eMin: 0.3, co2eMax: 0.8,
-};
 // ═══════════════════════════════════════════════
 // SHELL DATA END
 // ═══════════════════════════════════════════════
@@ -42,7 +38,11 @@ const URGENCY_TEXT = { critical: '#C62828', warning: '#B26A00', safe: '#2E7D32' 
 export default function HomeScreen() {
   const router = useRouter();
   const cookTonight = useRecipeStore((st) => st.cookTonightRecipe);
-  useEffect(() => { useRecipeStore.getState().calculateSuggestions(); }, []);
+  const thisWeek = useImpactStore((st) => st.thisWeek);
+  useEffect(() => {
+    useRecipeStore.getState().calculateSuggestions();
+    useImpactStore.getState().loadAllStats();
+  }, []);
 
   return (
     <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
@@ -129,18 +129,18 @@ export default function HomeScreen() {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <Text variant="bodyLarge" style={{ color: COLOR_TEXT }}>Items used</Text>
               <Text variant="bodyLarge">
-                <Text style={{ color: '#4CAF50', fontWeight: '700' }}>{SHELL_IMPACT_TEASER.itemsUsed}</Text>
-                <Text style={{ color: COLOR_MUTED }}> of {SHELL_IMPACT_TEASER.itemsTotal}</Text>
+                <Text style={{ color: '#4CAF50', fontWeight: '700' }}>{thisWeek.itemsUsed}</Text>
+                <Text style={{ color: COLOR_MUTED }}> of {thisWeek.itemsTotal}</Text>
               </Text>
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <Text variant="bodyLarge" style={{ color: COLOR_TEXT }}>Food cooked</Text>
-              <Text variant="bodyLarge" style={{ color: COLOR_TEXT }}>~₹{SHELL_IMPACT_TEASER.foodCooked} (est.)</Text>
+              <Text variant="bodyLarge" style={{ color: COLOR_TEXT }}>~₹{Math.round(thisWeek.foodCookedRupees)} (est.)</Text>
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <Text variant="bodyLarge" style={{ color: COLOR_TEXT }}>CO₂e range</Text>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text variant="bodyLarge" style={{ color: COLOR_TEXT }}>~{SHELL_IMPACT_TEASER.co2eMin}–{SHELL_IMPACT_TEASER.co2eMax} kg</Text>
+                <Text variant="bodyLarge" style={{ color: COLOR_TEXT }}>~{thisWeek.co2eLow.toFixed(1)}–{(thisWeek.co2eHigh > 0 && thisWeek.co2eHigh < 1 ? thisWeek.co2eHigh.toFixed(2) : thisWeek.co2eHigh.toFixed(1))} kg</Text>
                 <Text variant="labelSmall" style={{ color: COLOR_MUTED }}>(est.)</Text>
               </View>
             </View>

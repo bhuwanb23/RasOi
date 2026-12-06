@@ -6,15 +6,3 @@ export interface RecipeHistoryEntry {
   userRating: number | null;
   wasAppSuggested: boolean;
 }
-/** Mirror of SQLite weekly_summary row for the Impact dashboard chart. */
-export interface WeeklySummaryRow {
-  weekStart: string;         // ISO Monday
-  totalItemsTracked: number;
-  itemsUsed: number;
-  itemsFrozen: number;
-  itemsTossed: number;
-  totalKgCounted: number;
-  totalValueEstInr: number;
-  totalCo2eScenarioKg: number;
-  streakDays: number;
-}

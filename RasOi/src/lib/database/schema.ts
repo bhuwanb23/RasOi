@@ -52,8 +52,8 @@ CREATE TABLE IF NOT EXISTS outcomes (
   inventory_id INTEGER NOT NULL REFERENCES inventory(id),
   outcome TEXT NOT NULL CHECK (outcome IN ('used','frozen','tossed','partial_used')),
   outcome_date TEXT NOT NULL,
-  kg_involved REAL NOT NULL DEFAULT 0,
-  kg_counted REAL NOT NULL DEFAULT 0,          -- same as kg_involved for used/frozen; 0 for tossed/partial_used
+  kg_involved REAL NOT NULL DEFAULT 0,          -- grams (C.3 spec: 'stored in grams')
+  kg_counted REAL NOT NULL DEFAULT 0,          -- grams; same as kg_involved for used/frozen; 0 for tossed/partial_used
   rupee_value_est REAL NOT NULL DEFAULT 0,     -- "value of food cooked (est.)" — not "saved"
   co2e_scenario_kg REAL NOT NULL DEFAULT 0,    -- kg × OWID factor; scenario, not measured
   associated_recipe_id INTEGER REFERENCES recipes(id),
