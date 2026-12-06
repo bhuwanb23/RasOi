@@ -7,14 +7,25 @@
 import { create } from 'zustand';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { scoreRecipes, type InventoryLike } from '../lib/engines/recipeScoring';
-import { listRecipesWithIngredients, getRecentRecipeIds } from '../lib/database/queries';
+import { listRecipesWithIngredients, getRecentRecipeIds, getRecentlyCooked, markRecipeCooked as markRecipeCookedQuery, type MarkRecipeCookedInput } from '../lib/database/queries';
 import { daysBetween, todayISO } from '../lib/utils/dateHelpers';
 import type { ScoredRecipe } from '../types/engine';
 import type { RecipeHistoryEntry } from '../types/history';
+import { useImpactStore } from './impactStore';
 import { generateRecipeFromExpiring, pickFallbackCuratedRecipe, type ExpiringItemInput } from '../lib/ai/geminiService';
 
 let dbRef: SQLiteDatabase | null = null;
 export function registerRecipeDb(db: SQLiteDatabase): void { dbRef = db; }
+
+/**
+ * The post-cook inventory-cache invalidation is registered from the app entry point
+ * (_layout.tsx) — NOT imported here. recipeStore must not import inventoryStore
+ * (inventoryStore imports recipeStore for C.5 Step 3 rankings refresh → cycle).
+ * Same registration pattern as the dbRef registrations above.
+ */
+let onInventoryInvalidate: (() => void) | null = null;
+export function registerInventoryRefresh(fn: () => void): void { onInventoryInvalidate = fn; }
+
 
 interface RecipeState {
   suggestedRecipes: ScoredRecipe[];
@@ -24,7 +35,8 @@ interface RecipeState {
   // spec actions
   calculateSuggestions: () => void;
   generateGeminiRecipe: (expiringItems: ExpiringItemInput[]) => Promise<void>;
-  markCooked: (recipeSlug: string, ingredientsUsed?: Array<{ inventoryId: number; quantityG: number }>, wasAppSuggested?: boolean) => void;
+  /** C.6 — records the cook, logs 'used' for each matched active inventory item (earliest expiry first), refreshes all caches. */
+  markRecipeCooked: (input: MarkRecipeCookedInput) => void;
   loadHistory: () => void;
 }
 
@@ -35,7 +47,7 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
   isGenerating: false,
 
   // C.2 — deterministic urgency-weighted scoring over the SQLite catalog.
-  // Called on inventory changes / screen focus / after markCooked — never in background.
+  // Called on inventory changes / screen focus / after markRecipeCooked — never in background.
   calculateSuggestions: () => {
     if (!dbRef) { set({ suggestedRecipes: [], cookTonightRecipe: null }); return; }
     try {
@@ -79,34 +91,17 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
     }
   },
 
-  markCooked: (recipeSlug, ingredientsUsed = [], wasAppSuggested = false) => {
+  markRecipeCooked: (input) => {
     if (!dbRef) return;
-    const row = dbRef.getFirstSync<{ id: number }>('SELECT id FROM recipes WHERE slug = ?', [recipeSlug]);
-    if (!row) return;
-    dbRef.runSync(
-      `INSERT INTO recipe_history (recipe_id, date_cooked, ingredients_used, was_app_suggested, created_at)
-       VALUES (?,?,?,?,?)`,
-      [row.id, todayISO(), JSON.stringify(ingredientsUsed), wasAppSuggested ? 1 : 0, new Date().toISOString()]
-    );
+    markRecipeCookedQuery(dbRef, input);          // INSERT history + log 'used' outcomes (earliest expiry first)
     get().loadHistory();
-    get().calculateSuggestions();
+    get().calculateSuggestions();                  // repeat penalty (−15) now applies — C.2
+    useImpactStore.getState().loadAllStats();      // the cook just logged outcomes — recompute tallies (C.4 Step 6)
+    onInventoryInvalidate?.();                     // refresh pantry cache without an import cycle (see registerInventoryRefresh)
   },
 
   loadHistory: () => {
     if (!dbRef) return;
-    const rows = dbRef.getAllSync<{ id: number; slug: string; date_cooked: string; user_rating: number | null; was_app_suggested: number }>(
-      `SELECT h.id, r.slug AS slug, h.date_cooked, h.user_rating, h.was_app_suggested
-         FROM recipe_history h JOIN recipes r ON r.id = h.recipe_id
-        ORDER BY h.created_at DESC LIMIT 5`
-    );
-    set({
-      recentlyCooked: rows.map((r) => ({
-        id: r.id,
-        recipeSlug: r.slug,
-        dateCooked: r.date_cooked,
-        userRating: r.user_rating,
-        wasAppSuggested: r.was_app_suggested === 1,
-      })),
-    });
+    set({ recentlyCooked: getRecentlyCooked(dbRef, 5) });
   },
 }));

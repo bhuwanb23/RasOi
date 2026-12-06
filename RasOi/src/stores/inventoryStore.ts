@@ -6,10 +6,13 @@
 import { create } from 'zustand';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import {
-  listInventory, addInventoryItem, logOutcome as logOutcomeQuery, undoOutcome as undoOutcomeQuery,
+  listInventory, addInventoryItem, updateInventoryItem as updateInventoryItemQuery,
+  removeInventoryItem as removeInventoryItemQuery,
+  logOutcome as logOutcomeQuery, undoOutcome as undoOutcomeQuery,
   type InventoryRow, type NewInventoryEntry, type LogOutcomeResult,
 } from '../lib/database/queries';
 import { useImpactStore } from './impactStore';
+import { useRecipeStore } from './recipeStore';
 import type { OutcomeKind } from '../types/inventory';
 import { todayISO, addDays } from '../lib/utils/dateHelpers';
 
@@ -26,8 +29,10 @@ interface InventoryState {
   // spec actions
   loadFromDB: () => void;
   addItem: (entry: Omit<NewInventoryEntry, 'addedVia'> & { addedVia?: NewInventoryEntry['addedVia'] }) => number | null;
-  updateItem: (id: number, fields: Partial<Pick<InventoryRow, 'quantity_g' | 'storage_method' | 'estimated_expiry'>>) => void;
-  removeItem: (id: number) => void;
+  /** C.5 — quantity/storage/caution edit; expiry recomputed ONLY when a driver changes, from the ORIGINAL added_date. */
+  updateItem: (id: number, updates: Partial<{ quantityG: number; storageMethod: 'counter' | 'fridge' | 'freezer'; userReduceDays: number; tipApplied: boolean }>) => boolean;
+  /** C.5 — hard delete ("added by mistake"); no outcome recorded; dependent outcome rows removed in the same transaction. NEVER for used/tossed (they are not offered by the pantry UI). */
+  removeItem: (id: number) => boolean;
   /** C.4 — logs an outcome, writes are idempotent; returns outcomeId/undoToken. Recomputes tallies. */
   logOutcome: (id: number, outcome: OutcomeKind, recipeSlug?: string) => LogOutcomeResult | null;
   /** C.4 — undoes an outcome (5 s window, UI-enforced); restores derivable state; recomputes tallies. */
@@ -41,6 +46,12 @@ function derive(items: InventoryRow[]): { today: InventoryRow[]; week: Inventory
   const today = items.filter((i) => i.estimated_expiry != null && i.estimated_expiry <= todayEnd);
   const week = items.filter((i) => i.estimated_expiry != null && i.estimated_expiry > todayEnd && i.estimated_expiry <= weekEnd);
   return { today, week };
+}
+
+
+/** C.5 Step 3 — refresh caches after any inventory write. Recipe rescoring failure must not break inventory ops. */
+function refreshAfterInventoryWrite(): void {
+  try { useRecipeStore.getState().calculateSuggestions(); } catch (err) { console.warn('[inventory] calculateSuggestions failed after write', err); }
 }
 
 export const useInventoryStore = create<InventoryState>((set, get) => ({
@@ -60,37 +71,22 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
     if (!dbRef) return null;
     const id = addInventoryItem(dbRef, { addedVia: 'manual', ...entry });
     get().loadFromDB();
+    refreshAfterInventoryWrite();   // inventory changed → recipe rankings are stale
     return id;
   },
 
-  updateItem: (id, fields) => {
-    if (!dbRef) return;
-    const allowed: Record<string, string> = { quantity_g: 'quantity_g', storage_method: 'storage_method', estimated_expiry: 'estimated_expiry' };
-    const sets: string[] = [];
-    const values: Array<string | number | null> = [];
-    for (const [k, col] of Object.entries(allowed)) {
-      if (k in fields) { sets.push(`${col} = ?`); values.push((fields as Record<string, string | number | null>)[k]); }
-    }
-    if (sets.length === 0) return;
-    sets.push('updated_at = ?');
-    values.push(new Date().toISOString(), id);
-    dbRef.runSync(`UPDATE inventory SET ${sets.join(', ')} WHERE id = ?`, values);
-    get().loadFromDB();
+  updateItem: (id, updates) => {
+    if (!dbRef) return false;
+    const ok = updateInventoryItemQuery(dbRef, id, updates);
+    if (ok) { get().loadFromDB(); refreshAfterInventoryWrite(); }
+    return ok;
   },
 
   removeItem: (id) => {
-    if (!dbRef) return;
-    // Hard delete only for "added by mistake" — outcomes are removed in the same transaction.
-    dbRef.execSync('BEGIN');
-    try {
-      dbRef.runSync('DELETE FROM outcomes WHERE inventory_id = ?', [id]);
-      dbRef.runSync('DELETE FROM inventory WHERE id = ?', [id]);
-      dbRef.execSync('COMMIT');
-    } catch (err) {
-      dbRef.execSync('ROLLBACK');
-      throw err;
-    }
-    get().loadFromDB();
+    if (!dbRef) return false;
+    const ok = removeInventoryItemQuery(dbRef, id);
+    if (ok) { get().loadFromDB(); refreshAfterInventoryWrite(); }
+    return ok;
   },
 
   logOutcome: (id, outcome, recipeSlug) => {

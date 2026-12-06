@@ -1,12 +1,13 @@
 /** All DB access — db-first, async (expo-sqlite). SQLite is the truth; stores are UI caches. */
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { addDays, todayISO } from '../utils/dateHelpers';
+import { addDays, daysBetween, todayISO } from '../utils/dateHelpers';
 import { calculateShelfLife } from '../engines/shelfLife';
 import { calculateOutcomeImpact, type OutcomeRecord } from '../engines/impactCalculator';
 import { FOOD_ITEMS } from '../data/foodItems';
 import type { RecipeIngredient } from '../engines/recipeScoring';
 import type { StorageClass } from '../../types/food';
 import type { OutcomeKind } from '../../types/inventory';
+import type { RecipeHistoryItem } from '../../types/history';
 
 const FOOD_BY_SLUG = new Map(FOOD_ITEMS.map((f) => [f.slug, f] as const));
 
@@ -83,6 +84,129 @@ export function addInventoryItem(db: SQLiteDatabase, e: NewInventoryEntry): numb
     [foodItemId, e.name, e.quantityG, e.storage, e.addedVia, added, estimated, tipApplied ? 1 : 0, reduceDays, nowIso, nowIso]
   );
   return Number(res.lastInsertRowId);
+}
+
+// ── C.5 Inventory CRUD + expiry recompute ────────────────────────────────────
+// Spec corrections (documented in decision-log "latest, 18"):
+//  - Async signatures became synchronous (the whole DB layer is expo-sqlite sync).
+//  - getActiveInventory computes daysRemaining in JS via daysBetween (whole days,
+//    floor semantics matching the C.1 engine). The spec's julianday('now') CAST AS
+//    INTEGER truncates toward zero on fractional diffs — off-by-one vs the engine.
+//  - Ordering: non-frozen first, most urgent first; unknown expiry LAST among the
+//    non-frozen (the spec's literal ORDER BY days_remaining ASC sorts NULLs first
+//    in SQLite — that would claim unknowns are most urgent, which they are not);
+//    frozen last per spec.
+//  - getExpiringSoon INCLUDES overdue items (most urgent, not dropped) and INCLUDES
+//    C.4-snoozed items — muted_until delays notifications (C.7), never hides data.
+//  - removeInventoryItem hard-deletes the row AND its outcome rows in one transaction
+//    (the spec's bare DELETE leaves outcomes referencing a deleted inventory row —
+//    inner joins would silently drop them from every tally, and undoOutcome would
+//    report success against a missing parent). Only reachable for zero-impact rows:
+//    used/tossed items never appear in the inventory UI, the remove path.
+//  - updateInventoryItem recomputes estimated_expiry ONLY when one of the three
+//    expiry drivers (storageMethod / userReduceDays / tipApplied) changes, and always
+//    from the ORIGINAL added_date — never from today (spec Step 1).
+//  - Free-text items (food_item_id NULL) carry no shelf-life basis → recompute yields
+//    null expiry (unknown is reported as unknown, never invented).
+
+export interface InventoryItemWithDays extends InventoryRow {
+  daysRemaining: number | null;   // null = unknown lifetime (no urgency claim)
+}
+
+const clampReduceDays = (n: number): number => Math.max(0, Math.min(2, Math.floor(Number.isFinite(n) ? n : 0)));
+
+function shelfLifeBasis(db: SQLiteDatabase, foodItemId: number) {
+  const row = db.getFirstSync<{ slug: string | null; sc: number | null; sf: number | null; sz: number | null }>(
+    'SELECT slug, shelf_life_counter_days AS sc, shelf_life_fridge_days AS sf, shelf_life_freezer_days AS sz FROM food_items WHERE id = ?',
+    [foodItemId]
+  );
+  if (!row) return null;
+  const seedItem = row.slug ? FOOD_BY_SLUG.get(row.slug) : undefined;
+  return { shelfLifeCounterDays: row.sc, shelfLifeFridgeDays: row.sf, shelfLifeFreezerDays: row.sz, storageTipMultiplier: seedItem?.storageTipMultiplier ?? null };
+}
+
+/** Spec C.5 add-flow Step 1–2 lives here; store layer performs Step 3 (refresh stores). */
+export function updateInventoryItem(
+  db: SQLiteDatabase,
+  inventoryId: number,
+  updates: Partial<{ quantityG: number; storageMethod: StorageClass; userReduceDays: number; tipApplied: boolean }>,
+): boolean {
+  const current = db.getFirstSync<{
+    food_item_id: number | null; quantity_g: number; storage_method: StorageClass;
+    added_date: string; tip_applied: number; user_reduce_days: number;
+  }>(
+    'SELECT food_item_id, quantity_g, storage_method, added_date, tip_applied, user_reduce_days FROM inventory WHERE id = ?',
+    [inventoryId]
+  );
+  if (!current) return false; // unknown id → zero writes, caller decides what to say
+
+  const quantityG = updates.quantityG !== undefined
+    ? Math.max(0, Number.isFinite(updates.quantityG) ? updates.quantityG : 0)
+    : current.quantity_g;
+  const storage = updates.storageMethod ?? current.storage_method;
+  const reduceDays = updates.userReduceDays !== undefined ? clampReduceDays(updates.userReduceDays) : current.user_reduce_days;
+  const tipApplied = updates.tipApplied !== undefined ? updates.tipApplied : current.tip_applied === 1;
+
+  // Expiry recompute — ONLY when an expiry driver changed; ALWAYS from the original added_date.
+  const expiryDriverChanged = updates.storageMethod !== undefined || updates.userReduceDays !== undefined || updates.tipApplied !== undefined;
+  let estimated: string | null | undefined; // undefined = leave column untouched
+  if (expiryDriverChanged) {
+    const basis = current.food_item_id != null ? shelfLifeBasis(db, current.food_item_id) : null;
+    const r = calculateShelfLife({ foodItem: basis ?? {}, storageMethod: storage, addedDate: current.added_date, userReduceDays: reduceDays, tipApplied });
+    estimated = r.baseShelfLifeDays == null ? null : r.estimatedExpiryDate;
+  }
+
+  const nowIso = new Date().toISOString();
+  if (estimated === undefined) {
+    db.runSync(
+      'UPDATE inventory SET quantity_g = ?, storage_method = ?, user_reduce_days = ?, tip_applied = ?, updated_at = ? WHERE id = ?',
+      [quantityG, storage, reduceDays, tipApplied ? 1 : 0, nowIso, inventoryId]
+    );
+  } else {
+    db.runSync(
+      'UPDATE inventory SET quantity_g = ?, storage_method = ?, estimated_expiry = ?, user_reduce_days = ?, tip_applied = ?, updated_at = ? WHERE id = ?',
+      [quantityG, storage, estimated, reduceDays, tipApplied ? 1 : 0, nowIso, inventoryId]
+    );
+  }
+  return true;
+}
+
+/** Hard delete for "added by mistake" — an outcome is NOT recorded; dependent rows go too (see header). */
+export function removeInventoryItem(db: SQLiteDatabase, inventoryId: number): boolean {
+  const row = db.getFirstSync<{ id: number }>('SELECT id FROM inventory WHERE id = ?', [inventoryId]);
+  if (!row) return false;
+  db.execSync('BEGIN');
+  try {
+    db.runSync('DELETE FROM outcomes WHERE inventory_id = ?', [inventoryId]);
+    db.runSync('DELETE FROM inventory WHERE id = ?', [inventoryId]);
+    db.execSync('COMMIT');
+    return true;
+  } catch (err) {
+    db.execSync('ROLLBACK');
+    throw err;
+  }
+}
+
+const byUrgency = (a: InventoryItemWithDays, b: InventoryItemWithDays): number => {
+  const af = a.storage_method === 'freezer' ? 1 : 0, bf = b.storage_method === 'freezer' ? 1 : 0;
+  if (af !== bf) return af - bf;                     // non-frozen first, frozen last (spec)
+  if (a.daysRemaining == null && b.daysRemaining == null) return a.id - b.id;
+  if (a.daysRemaining == null) return 1;             // unknown last — not "most urgent"
+  if (b.daysRemaining == null) return -1;
+  return a.daysRemaining - b.daysRemaining || a.id - b.id;
+};
+
+export function getActiveInventory(db: SQLiteDatabase): InventoryItemWithDays[] {
+  const today = todayISO();
+  return listInventory(db)
+    .map((r) => ({ ...r, daysRemaining: r.estimated_expiry ? daysBetween(today, r.estimated_expiry) : null }))
+    .sort(byUrgency);
+}
+
+/** Use-Soon feed: overdue items first (they are the most urgent), unknown lifetimes excluded. */
+export function getExpiringSoon(db: SQLiteDatabase, maxDays = 7): InventoryItemWithDays[] {
+  const cutoff = addDays(todayISO(), maxDays);
+  return getActiveInventory(db).filter((r) => r.estimated_expiry != null && r.estimated_expiry <= cutoff);
 }
 
 export function listInventory(db: SQLiteDatabase): InventoryRow[] {
@@ -305,8 +429,76 @@ export function listRecipesWithIngredients(db: SQLiteDatabase): ParsedRecipeRow[
 /** Last N recipe ids from history — the repeat-penalty input (spec: last 5). */
 export function getRecentRecipeIds(db: SQLiteDatabase, limit = 5): number[] {
   const rows = db.getAllSync<{ recipe_id: number }>(
-    'SELECT recipe_id FROM recipe_history ORDER BY created_at DESC LIMIT ?',
+    'SELECT recipe_id FROM recipe_history ORDER BY created_at DESC, id DESC LIMIT ?',
     [limit]
   );
   return rows.map((r) => r.recipe_id);
+}
+
+// ── C.6 Recipe History ───────────────────────────────────────────────────────
+// Spec corrections (documented in decision-log "latest, 18"):
+//  - markRecipeCooked is synchronous (sync DB layer) and returns
+//    { historyId, outcomesLogged } — additive, useful for toast/telemetry; spec's
+//    Promise<void> carried no value.
+//  - recipe_history.ingredients_used stores the caller's array verbatim
+//    ([{foodItemId, name}], camelCase). Quantities are NEVER fabricated — the screen
+//    only knows what it matched; null / absent quantity stays absent.
+//  - Step 2 match per ingredient = earliest-expiry ACTIVE item for that food_item_id
+//    (ties by id): cooking consumes the most perishable stock first, consistent with
+//    the app's expiring-first philosophy. Spec said "find inventory item … if found";
+//    one item per ingredient, as written.
+//  - Step 3 (store refreshes incl. impact tallies — C.4 Step 6) lives in
+//    recipeStore.markRecipeCooked, not here: this layer writes, the store layer renders.
+
+export interface MarkRecipeCookedInput {
+  recipeId: number;
+  ingredientsUsed: Array<{ foodItemId: number; name: string }>;
+  wasSuggested: boolean;
+}
+
+export interface MarkRecipeCookedResult { historyId: number; outcomesLogged: number }
+
+export function markRecipeCooked(db: SQLiteDatabase, input: MarkRecipeCookedInput): MarkRecipeCookedResult {
+  const nowIso = new Date().toISOString();
+  const res = db.runSync(
+    `INSERT INTO recipe_history (recipe_id, date_cooked, ingredients_used, was_app_suggested, created_at)
+     VALUES (?,?,?,?,?)`,
+    [input.recipeId, todayISO(), JSON.stringify(input.ingredientsUsed), input.wasSuggested ? 1 : 0, nowIso]
+  );
+  const historyId = Number(res.lastInsertRowId);
+
+  let outcomesLogged = 0;
+  for (const ing of input.ingredientsUsed) {
+    const fid = ing?.foodItemId;
+    if (typeof fid !== 'number' || !Number.isFinite(fid)) continue; // pantry/free-text — no inventory link
+    const match = db.getFirstSync<{ id: number }>(
+      `SELECT id FROM inventory
+        WHERE food_item_id = ? AND status = 'active'
+        ORDER BY estimated_expiry IS NULL, estimated_expiry ASC, id ASC
+        LIMIT 1`,
+      [fid]
+    );
+    if (!match) continue; // nothing in pantry — history row still records the cook
+    const r = logOutcome(db, match.id, 'used', input.recipeId);
+    if (!r.alreadyLogged && r.outcomeId != null) outcomesLogged += 1;
+  }
+  return { historyId, outcomesLogged };
+}
+
+
+/** Last N cooked recipes, joined for display + slug routing. Backs recipeStore.loadHistory. */
+export function getRecentlyCooked(db: SQLiteDatabase, limit = 5): RecipeHistoryItem[] {
+  const rows = db.getAllSync<{ id: number; slug: string; date_cooked: string; user_rating: number | null; was_app_suggested: number }>(
+    `SELECT h.id, r.slug AS slug, h.date_cooked, h.user_rating, h.was_app_suggested
+       FROM recipe_history h JOIN recipes r ON r.id = h.recipe_id
+      ORDER BY h.created_at DESC, h.id DESC LIMIT ?`,
+    [limit]
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    recipeSlug: r.slug,
+    dateCooked: r.date_cooked,
+    userRating: r.user_rating,
+    wasAppSuggested: r.was_app_suggested === 1,
+  }));
 }

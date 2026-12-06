@@ -8,8 +8,8 @@ import type { ErrorBoundaryProps } from 'expo-router';
 import { rasOiTheme } from '../theme';
 import { ErrorFallback } from '../components/common/ErrorFallback';
 import { migrateAndSeed } from '../lib/database/migrations';
-import { registerInventoryDb } from '../stores/inventoryStore';
-import { registerRecipeDb } from '../stores/recipeStore';
+import { registerInventoryDb, useInventoryStore } from '../stores/inventoryStore';
+import { registerRecipeDb, registerInventoryRefresh } from '../stores/recipeStore';
 import { registerImpactDb } from '../stores/impactStore';
 
 /** Single entry point: migrate/seed succeeded → hand the same db to the UI-cache stores. */
@@ -18,6 +18,7 @@ async function initAndRegister(db: Parameters<typeof migrateAndSeed>[0]): Promis
   registerInventoryDb(db);
   registerRecipeDb(db);
   registerImpactDb(db);
+  registerInventoryRefresh(() => useInventoryStore.getState().loadFromDB());   // post-cook cache refresh (no store import cycle)
 }
 
 /** B.14 — uncaught render/DB failure: a real screen with a working alternative, never a white screen. */
