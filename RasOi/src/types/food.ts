@@ -21,5 +21,11 @@ export interface FoodItem {
   co2ePerKg: number | null;     // kg CO₂e per kg; NULL = no verified factor — excluded from CO₂e tallies
   co2eCategory: Co2eCategory | null;
   co2eNote?: string;
-  storageTip?: string;          // practical advice; NEVER a numeric multiplier
+  storageTip?: string;          // practical advice; never presented as a measurement
+  /**
+   * C.1 — USER-SUPPLIED kitchen heuristic (×1.1–1.5), e.g. wrap-in-cloth extends coriander.
+   * NOT a published measurement. Applied ONLY when the user ticks "Applied tip",
+   * disclosed in the engine's method string, never automatic. Absent = no multiplier.
+   */
+  storageTipMultiplier?: number;
 }

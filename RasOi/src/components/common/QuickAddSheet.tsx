@@ -1,15 +1,22 @@
 /**
- * Phase B spec (B.6) — bottom sheet for Type-to-Add and taps on any food row.
- * Stepper increments by item type; shelf-life preview recalculates live from seed
- * lifetimes when storage changes (NO multipliers exist — note "Summer adjustment"
- * is intentionally absent; it was never real).
- * nameTamil shown small/secondary — unreviewed Tamil, flagged.
- * Persistence is Phase C; nothing writes here.
+ * Phase B spec (B.6) + Phase C.1 — bottom sheet for Type-to-Add and taps on any food row.
+ * Stepper increments by item type; shelf-life preview recalculates live via the C.1 engine
+ * when storage, the user's own reduction (−1/−2 days), or the opt-in storage tip changes.
+ * "Adjust?" expands the reduction control — user's judgment, never a hidden coefficient.
+ * The storage-tip multiplier (×1.1–1.5, user-supplied heuristic) applies ONLY when the user
+ * ticks "✅ Applied tip" — never automatically, always disclosed.
+ * No seasonal/climate factor exists anywhere (the invented ×0.70/×0.75/×0.85/×1.00 tables
+ * were withdrawn). nameTamil shown small/secondary — unreviewed Tamil, flagged.
+ * Persistence is Phase C; nothing writes here yet.
  */
 import { useEffect, useState } from 'react';
 import { View, KeyboardAvoidingView, Platform } from 'react-native';
-import { Text, Button, Portal, Modal, SegmentedButtons, IconButton } from 'react-native-paper';
+import { Text, Button, Portal, Modal, SegmentedButtons, IconButton, Checkbox } from 'react-native-paper';
+import { Pressable } from 'react-native';
 import { palette, spacing, radius } from '../../theme';
+import { useAppStore } from '../../stores/appStore';
+import { calculateShelfLife } from '../../lib/engines/shelfLife';
+import { todayISO } from '../../lib/utils/dateHelpers';
 import type { StorageClass } from '../../types/food';
 
 export interface QuickAddSheetItem {
@@ -21,13 +28,15 @@ export interface QuickAddSheetItem {
   defaultQty: number;
   unitLabel: string;                // 'g' | 'ml' | 'piece'
   shelfLife: { counter: number | null; fridge: number | null; freezer: number | null };
+  storageTip?: string;            // practical advice shown when present
+  storageTipMultiplier?: number;  // user-supplied heuristic; only with "Applied tip"
 }
 
 export interface QuickAddSheetProps {
   item: QuickAddSheetItem | null;
   visible: boolean;
   onDismiss: () => void;
-  onAdd: (entry: { storage: StorageClass; quantity: number; unit: string }) => void;
+  onAdd: (entry: { storage: StorageClass; quantity: number; unit: string; userReduceDays: number; tipApplied: boolean }) => void;
   onAddAnother?: () => void;        // close sheet, clear item, refocus the search bar
 }
 
@@ -38,19 +47,40 @@ const STORAGE_OPTIONS = [
 ] as const;
 
 export function QuickAddSheet({ item, visible, onDismiss, onAdd, onAddAnother }: QuickAddSheetProps) {
+  const globalReduceDays = useAppStore((st) => st.defaultReduceDays);
   const [storage, setStorage] = useState<StorageClass>('fridge');
   const [qty, setQty] = useState(500);
+  const [reduceDays, setReduceDays] = useState<0 | 1 | 2>(0);
+  const [tipApplied, setTipApplied] = useState(false);
+  const [adjustOpen, setAdjustOpen] = useState(false);
 
   useEffect(() => {
     if (visible && item) {
       setStorage(item.defaultStorage);
       setQty(item.defaultQty);
+      setReduceDays(globalReduceDays);   // global default; user can override per item
+      setTipApplied(false);               // opt-in every time — never sticky
+      setAdjustOpen(false);
     }
-  }, [visible, item]);
+  }, [visible, item, globalReduceDays]);
 
   if (!item) return null;
-  const preview = item.shelfLife[storage];
   const qtyText = `${qty} ${item.unitLabel}`;
+
+  const engine = calculateShelfLife({
+    foodItem: {
+      shelfLifeCounterDays: item.shelfLife.counter,
+      shelfLifeFridgeDays: item.shelfLife.fridge,
+      shelfLifeFreezerDays: item.shelfLife.freezer,
+      storageTipMultiplier: item.storageTipMultiplier ?? null,
+    },
+    storageMethod: storage,
+    addedDate: todayISO(),
+    userReduceDays: reduceDays,
+    tipApplied,
+  });
+  const unknown = engine.baseShelfLifeDays == null;
+  const preview = unknown ? null : engine.shelfLifeDays;
 
   return (
     <Portal>
@@ -77,12 +107,59 @@ export function QuickAddSheet({ item, visible, onDismiss, onAdd, onAddAnother }:
               <IconButton icon="plus-circle-outline" onPress={() => setQty((q) => q + item.step)} accessibilityLabel="Increase amount" />
             </View>
 
+            {item.storageTip ? (
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs }}>
+                <Text variant="bodyMedium" style={{ flex: 1, color: palette.onSurfaceVariant }}>💡 {item.storageTip}</Text>
+                <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: tipApplied }}
+                  accessibilityLabel="I applied this tip"
+                  onPress={() => setTipApplied((v) => !v)}
+                  style={{ flexDirection: 'row', alignItems: 'center' }}
+                >
+                  <Checkbox status={tipApplied ? 'checked' : 'unchecked'} onPress={() => setTipApplied((v) => !v)} color="#2E7D32" />
+                  <Text variant="labelLarge" style={{ color: tipApplied ? '#2E7D32' : palette.onSurfaceVariant }}>Applied tip</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            {tipApplied && item.storageTipMultiplier ? (
+              <Text variant="labelSmall" style={{ color: '#6B6B60' }}>
+                ×{item.storageTipMultiplier} applied (est.) — a rough kitchen heuristic, not a measurement.
+              </Text>
+            ) : null}
+            {engine.freezerFallback ? (
+              <Text variant="labelSmall" style={{ color: '#6B6B60' }}>Freezer data not available for this item — counter estimate used.</Text>
+            ) : null}
+
             <Text variant="labelLarge" style={{ color: palette.onSurfaceVariant }}>Estimated shelf life</Text>
             <Text variant="bodyMedium" style={{ color: palette.onSurface }}>
-              {preview === null ? 'no estimate — check before use' : `~${preview} day${preview === 1 ? '' : 's'} (est.)`}
+              {preview === null ? 'no estimate — check before use' : `~${preview % 1 === 0 ? preview : preview.toFixed(1)} day${preview === 1 ? '' : 's'} (est.)`}
             </Text>
 
-            <Button mode="contained" style={{ backgroundColor: '#2E7D32', marginTop: spacing.xs }} onPress={() => onAdd({ storage, quantity: qty, unit: item.unitLabel })}>
+            {/* Adjust? — user's own caution control (C.1); collapsed by default */}
+            {!adjustOpen ? (
+              <Pressable onPress={() => setAdjustOpen(true)} accessibilityRole="button" accessibilityLabel="Adjust shelf-life estimate" style={{ alignSelf: 'flex-start' }}>
+                <Text variant="labelLarge" style={{ color: '#2E7D32' }}>Adjust?</Text>
+              </Pressable>
+            ) : (
+              <View style={{ borderWidth: 1, borderColor: '#E2E2D8', borderRadius: radius.md, padding: spacing.sm, gap: spacing.xs }}>
+                <Text variant="labelLarge" style={{ color: palette.onSurface }}>Shorter shelf life?</Text>
+                <SegmentedButtons
+                  value={String(reduceDays)}
+                  onValueChange={(v) => setReduceDays(Number(v) as 0 | 1 | 2)}
+                  buttons={[
+                    { value: '0', label: 'Off' },
+                    { value: '1', label: '−1 day' },
+                    { value: '2', label: '−2 days' },
+                  ]}
+                />
+                <Text variant="labelSmall" style={{ color: '#6B6B60' }}>
+                  Use this in hot weather or monsoon. It's your judgment — we don't have reliable data for seasonal adjustment.
+                </Text>
+              </View>
+            )}
+
+            <Button mode="contained" style={{ backgroundColor: '#2E7D32', marginTop: spacing.xs }} onPress={() => onAdd({ storage, quantity: qty, unit: item.unitLabel, userReduceDays: reduceDays, tipApplied })}>
               Add to Pantry
             </Button>
             {onAddAnother ? (

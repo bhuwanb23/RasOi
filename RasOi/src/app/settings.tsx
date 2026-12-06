@@ -11,7 +11,7 @@
  */
 import { useState } from 'react';
 import { ScrollView, View, Pressable } from 'react-native';
-import { Text, Appbar, List, Switch, Divider, Portal, Modal, Snackbar } from 'react-native-paper';
+import { Text, Appbar, List, Switch, Divider, Portal, Modal, Snackbar, SegmentedButtons } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../stores/appStore';
 import { palette, spacing } from '../theme';
@@ -27,6 +27,7 @@ export default function SettingsScreen() {
     notificationsEnabled, setNotificationsEnabled,
     sundayClearOut, setSundayClearOut,
     defaultStorage, setDefaultStorage,
+    defaultReduceDays, setDefaultReduceDays,
     dailyAlertTime,
   } = useAppStore();
   const [storagePickerOpen, setStoragePickerOpen] = useState(false);
@@ -59,6 +60,21 @@ export default function SettingsScreen() {
         {/* STORAGE */}
         <List.Subheader style={{ textTransform: 'uppercase', color: MUT }}>Storage</List.Subheader>
         <List.Item title="Default storage" description={storageLabel} descriptionStyle={{ color: '#2E7D32' }} right={() => <Text style={{ color: MUT }}>▼</Text>} onPress={() => setStoragePickerOpen(true)} accessibilityRole="button" />
+        <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.sm, gap: spacing.xs }}>
+          <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>Default shelf-life reduction</Text>
+          <SegmentedButtons
+            value={String(defaultReduceDays)}
+            onValueChange={(v) => setDefaultReduceDays(Number(v) as 0 | 1 | 2)}
+            buttons={[
+              { value: '0', label: 'Off' },
+              { value: '1', label: '−1 day' },
+              { value: '2', label: '−2 days' },
+            ]}
+          />
+          <Text variant="labelSmall" style={{ color: '#6B6B60' }}>
+            Your caution, not our science. Type-to-Add starts from this; you can override per item.
+          </Text>
+        </View>
 
         <Divider style={{ marginVertical: spacing.xs }} />
 
@@ -73,7 +89,8 @@ export default function SettingsScreen() {
 
           <Text variant="labelLarge" style={SECTION_LABEL}>Shelf-life estimates</Text>
           <Text variant="bodyMedium" style={{ color: '#1A1A1A' }}>
-            Based on FSSAI general guidance and common storage references. Shown as storage-class defaults (counter / fridge / freezer) — not climate-adjusted. Conservative estimates, not food safety guarantees.
+            Based on FSSAI general guidance and common storage references. No seasonal adjustment is applied automatically — seasonal factors lack reliable published data for Indian household conditions. You can optionally reduce shelf-life estimates by 1–2 days in Settings if you want to be more cautious in hot or humid weather. Conservative estimates, not food safety guarantees.{'\n\n'}
+            Five items carry an optional storage-tip multiplier (×1.1–1.5: coriander, curry leaves, green chili, ginger, milk). It applies only when you tick "Applied tip" on that item — it is a rough kitchen heuristic, not a published measurement, and is disclosed wherever used.
           </Text>
 
           <Text variant="labelLarge" style={SECTION_LABEL}>Market prices</Text>

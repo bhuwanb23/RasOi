@@ -3,14 +3,18 @@
  * Honesty corrections vs the supplied A.6:
  *  - co2e_per_kg is NULLABLE — inventing factors is excluded; NULL rows are excluded from tallies.
  *  - estimated_expiry is NULLABLE — unknown items carry no fabricated date.
- *  - storage_tip_multiplier DOES NOT EXIST — practical tips only, never numeric shelf-life multipliers.
+ *  - storage_tip_multiplier IS NOT A SOURCED NUMBER — the seed carries user-supplied
+ *    opt-in kitchen heuristics (storageTipMultiplier ×1.1–1.5, ticked by the user per item,
+ *    disclosed in the engine method string). Never automatic, never presented as a measurement.
  *  - kg_saved → kg_counted; rupee_saved → rupee_value_est; co2e_avoided → co2e_scenario_kg
  *    (undifferentiated "savings" copy is banned; impact is reported with denominators).
  *  - weekly_summary totals carry the same neutral names.
  * v3 (6 Dec, A.7): food category CHECK extended with 'cooked' (10 cooked-dish seed items).
+ * v4 (6 Dec, C.1): inventory.user_reduce_days INTEGER NOT NULL DEFAULT 0 (user's own
+ *   −1/−2 day caution control — the replacement for the withdrawn seasonal multipliers).
  * PRAGMA user_version drives migrations (spec); meta keeps seed audit.
  */
-export const USER_VERSION = 3; // v1 = 4 Dec, v2 = 6 Dec (A.6) — both dev-only; dropped by migration
+export const USER_VERSION = 4; // v1 = 4 Dec, v2 = 6 Dec (A.6) — both dev-only; dropped by migration
 export const DDL = `
 CREATE TABLE IF NOT EXISTS food_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -39,6 +43,7 @@ CREATE TABLE IF NOT EXISTS inventory (
   added_date TEXT NOT NULL,
   estimated_expiry TEXT,
   tip_applied INTEGER NOT NULL DEFAULT 0,
+  user_reduce_days INTEGER NOT NULL DEFAULT 0,  -- C.1: user's own −N days caution; 0 default
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );

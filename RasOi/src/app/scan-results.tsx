@@ -13,6 +13,9 @@ import { EmptyState } from '../components/common/EmptyState';
 import { palette, spacing, radius } from '../theme';
 import { FOOD_ITEMS } from '../lib/data/foodItems';
 import type { StorageClass } from '../types/food';
+import { calculateShelfLife } from '../lib/engines/shelfLife';
+import { useAppStore } from '../stores/appStore';
+import { todayISO } from '../lib/utils/dateHelpers';
 
 // ═══════════════════════════════════════════════
 // SHELL DATA — Replace in Phase C (scanStore → confirmAndAddToInventory)
@@ -42,6 +45,7 @@ export default function ScanResultsScreen() {
   const [editId, setEditId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [snackVisible, setSnackVisible] = useState(false);
+  const globalReduceDays = useAppStore((st) => st.defaultReduceDays);
 
   const editing = items.find((i) => i.id === editId) ?? null;
   const [editName, setEditName] = useState('');
@@ -55,10 +59,22 @@ export default function ScanResultsScreen() {
     setEditQty(item.quantity);
   };
 
+  // C.1 engine — storage-aware, user’s global reduction applied, freezer→counter fallback handled
   const seedShelfLife = (name: string, storage: StorageClass): number | null => {
     const f = FOOD_ITEMS.find((i) => i.name.toLowerCase() === name.toLowerCase());
     if (!f) return null;
-    return storage === 'fridge' ? f.shelfLifeFridgeDays : storage === 'freezer' ? f.shelfLifeFreezerDays : f.shelfLifeCounterDays;
+    const r = calculateShelfLife({
+      foodItem: f,
+      storageMethod: storage,
+      addedDate: todayISO(),
+      userReduceDays: globalReduceDays,
+    });
+    return r.baseShelfLifeDays == null ? null : r.shelfLifeDays;
+  };
+  const freezerFallbackFor = (name: string, storage: StorageClass): boolean => {
+    if (storage !== 'freezer') return false;
+    const f = FOOD_ITEMS.find((i) => i.name.toLowerCase() === name.toLowerCase());
+    return f ? f.shelfLifeFreezerDays == null && f.shelfLifeCounterDays != null : false;
   };
 
   const saveEdit = () => {
@@ -155,8 +171,11 @@ export default function ScanResultsScreen() {
 
           <Text variant="labelLarge" style={{ color: MUT }}>Estimated shelf life</Text>
           <Text variant="bodyMedium" style={{ color: palette.onSurface }}>
-            {(() => { const d = seedShelfLife(editName, editStorage); return d === null ? 'no estimate — check before use' : `~${d} days (est.)`; })()}
+            {(() => { const d = seedShelfLife(editName, editStorage); return d === null ? 'no estimate — check before use' : `~${d % 1 === 0 ? d : d.toFixed(1)} days (est.)`; })()}
           </Text>
+          {freezerFallbackFor(editName, editStorage) ? (
+            <Text variant="labelSmall" style={{ color: MUT }}>Freezer data not available for this item — counter estimate used.</Text>
+          ) : null}
 
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Button mode="text" onPress={() => setEditId(null)}>Cancel</Button>

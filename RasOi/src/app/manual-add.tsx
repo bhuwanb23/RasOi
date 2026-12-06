@@ -67,6 +67,8 @@ export default function ManualAddScreen() {
       nameTamil: f.nameTamil,
       icon: foodIcon(f.slug),
       defaultStorage: defaultStorageFor(f.slug, f.category, defaultStorageSetting),
+      storageTip: f.storageTip,
+      storageTipMultiplier: f.storageTipMultiplier,
       step: spec.step,
       defaultQty: spec.defaultQty,
       unitLabel: spec.unitLabel,

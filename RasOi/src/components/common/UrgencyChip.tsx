@@ -5,6 +5,7 @@
  */
 import { StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
+import { getUrgency } from '../../lib/engines/shelfLife';
 
 export interface UrgencyChipProps {
   daysLeft: number | null; // null = frozen
@@ -20,11 +21,15 @@ const TONES: Record<'frozen' | 'critical' | 'warning' | 'safe', Tone> = {
 };
 
 export function UrgencyChip({ daysLeft, size = 'md' }: UrgencyChipProps) {
+  const urgency = getUrgency(daysLeft);
   let tone = TONES.safe;
   let text = '';
-  if (daysLeft === null) { tone = TONES.frozen; text = 'frozen'; }
-  else if (daysLeft <= 0) { tone = TONES.critical; text = 'use today (est.)'; }
-  else if (daysLeft <= 4) { tone = TONES.warning; text = `~${daysLeft} days left (est.)`; }
+  if (urgency === 'frozen') { tone = TONES.frozen; text = 'frozen'; }
+  else if (urgency === 'critical') {
+    tone = TONES.critical;
+    text = daysLeft !== null && daysLeft < 0 ? `overdue by ${-daysLeft}d (est.)` : 'use today (est.)';
+  }
+  else if (urgency === 'warning') { tone = TONES.warning; text = `~${daysLeft} days left (est.)`; }
   else { tone = TONES.safe; text = `~${daysLeft} days left (est.)`; }
 
   const padH = size === 'sm' ? 10 : 12;

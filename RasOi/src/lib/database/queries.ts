@@ -1,14 +1,19 @@
 /** All DB access — db-first, async (expo-sqlite). SQLite is the truth; stores are UI caches. */
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { addDays, todayISO } from '../utils/dateHelpers';
-import { FOOD_BY_ID } from '../data/foodItems';
+import { calculateShelfLife } from '../engines/shelfLife';
+import { FOOD_ITEMS } from '../data/foodItems';
 import type { StorageClass } from '../../types/food';
 import type { OutcomeKind } from '../../types/inventory';
+
+const FOOD_BY_SLUG = new Map(FOOD_ITEMS.map((f) => [f.slug, f] as const));
 
 export interface InventoryRow {
   id: number; food_item_id: number | null; food_item_slug: string | null;
   name: string; quantity_g: number; storage_method: StorageClass;
   added_date: string; estimated_expiry: string | null; status: string;
+  user_reduce_days: number;   // C.1: user caution subtraction (0 = none)
+  tip_applied: number;        // 0/1: user ticked "Applied tip" at add time
 }
 
 export function listFoodItems(db: SQLiteDatabase): Array<{ id: number; slug: string; name: string; unit: string }> {
@@ -29,6 +34,8 @@ export interface NewInventoryEntry {
   quantityG: number;                    // grams; see parseQuantityToGrams / default 500
   storage: StorageClass;
   addedVia: 'scan' | 'manual' | 'quick_add';
+  userReduceDays?: number;              // C.1: 0/1/2 — user's own caution; persisted per item
+  tipApplied?: boolean;                 // C.1: only when the user ticked "Applied tip"
 }
 
 export function addInventoryItem(db: SQLiteDatabase, e: NewInventoryEntry): number {
@@ -37,7 +44,14 @@ export function addInventoryItem(db: SQLiteDatabase, e: NewInventoryEntry): numb
   let foodItemId: number | null = null;
   let estimated: string | null = null;
 
-  // Resolve slug → integer id and compute the (estimate-only) use-by date
+  // Resolve slug → integer id and compute the (estimate-only) use-by date via the C.1 engine
+  const reduceDays = Math.max(0, Math.min(2, Math.floor(e.userReduceDays ?? 0)));
+  const tipApplied = e.tipApplied === true;
+  const computeEstimate = (basis: { shelfLifeCounterDays: number | null; shelfLifeFridgeDays: number | null; shelfLifeFreezerDays: number | null; storageTipMultiplier?: number | null }) => {
+    const r = calculateShelfLife({ foodItem: basis, storageMethod: e.storage, addedDate: added, userReduceDays: reduceDays, tipApplied });
+    return r.baseShelfLifeDays == null ? null : r.estimatedExpiryDate;
+  };
+
   if (typeof e.foodItemIdOrSlug === 'string') {
     const row = db.getFirstSync<{ id: number; sl: number | null; sf: number | null; sc: number | null }>(
       'SELECT id, shelf_life_fridge_days AS sl, shelf_life_freezer_days AS sf, shelf_life_counter_days AS sc FROM food_items WHERE slug = ?',
@@ -45,25 +59,26 @@ export function addInventoryItem(db: SQLiteDatabase, e: NewInventoryEntry): numb
     );
     if (row) {
       foodItemId = row.id;
-      const days = e.storage === 'fridge' ? row.sl : e.storage === 'freezer' ? row.sf : row.sc;
-      if (days != null) estimated = addDays(added, Math.round(days));
+      // Tip multiplier lives in the TS seed (user-supplied heuristic) — joined by slug, never from DB
+      const seedItem = FOOD_BY_SLUG.get(e.foodItemIdOrSlug);
+      estimated = computeEstimate({ shelfLifeCounterDays: row.sc, shelfLifeFridgeDays: row.sl, shelfLifeFreezerDays: row.sf, storageTipMultiplier: seedItem?.storageTipMultiplier ?? null });
     }
   } else {
     foodItemId = e.foodItemIdOrSlug;
     if (foodItemId != null) {
-      const row = db.getFirstSync<{ sl: number | null; sf: number | null; sc: number | null }>(
-        'SELECT shelf_life_fridge_days AS sl, shelf_life_freezer_days AS sf, shelf_life_counter_days AS sc FROM food_items WHERE id = ?',
+      const row = db.getFirstSync<{ slug: string | null; sl: number | null; sf: number | null; sc: number | null }>(
+        'SELECT slug, shelf_life_fridge_days AS sl, shelf_life_freezer_days AS sf, shelf_life_counter_days AS sc FROM food_items WHERE id = ?',
         [foodItemId]
       );
-      const days = row ? (e.storage === 'fridge' ? row.sl : e.storage === 'freezer' ? row.sf : row.sc) : null;
-      if (days != null) estimated = addDays(added, Math.round(days));
+      const seedItem = row?.slug ? FOOD_BY_SLUG.get(row.slug) : undefined;
+      estimated = row ? computeEstimate({ shelfLifeCounterDays: row.sc, shelfLifeFridgeDays: row.sl, shelfLifeFreezerDays: row.sf, storageTipMultiplier: seedItem?.storageTipMultiplier ?? null }) : null;
     }
   }
 
   const res = db.runSync(
-    `INSERT INTO inventory (food_item_id, name, quantity_g, storage_method, added_via, status, added_date, estimated_expiry, created_at, updated_at)
-     VALUES (?,?,?,?,?,'active',?,?,?,?)`,
-    [foodItemId, e.name, e.quantityG, e.storage, e.addedVia, added, estimated, nowIso, nowIso]
+    `INSERT INTO inventory (food_item_id, name, quantity_g, storage_method, added_via, status, added_date, estimated_expiry, tip_applied, user_reduce_days, created_at, updated_at)
+     VALUES (?,?,?,?,?,'active',?,?,?,?,?,?)`,
+    [foodItemId, e.name, e.quantityG, e.storage, e.addedVia, added, estimated, tipApplied ? 1 : 0, reduceDays, nowIso, nowIso]
   );
   return Number(res.lastInsertRowId);
 }
@@ -71,7 +86,7 @@ export function addInventoryItem(db: SQLiteDatabase, e: NewInventoryEntry): numb
 export function listInventory(db: SQLiteDatabase): InventoryRow[] {
   return db.getAllSync<InventoryRow>(
     `SELECT i.id, i.food_item_id, f.slug AS food_item_slug, i.name, i.quantity_g, i.storage_method,
-            i.added_date, i.estimated_expiry, i.status
+            i.added_date, i.estimated_expiry, i.status, i.user_reduce_days, i.tip_applied
        FROM inventory i LEFT JOIN food_items f ON f.id = i.food_item_id
       WHERE i.status = 'active'
       ORDER BY i.estimated_expiry IS NULL, i.estimated_expiry ASC`
