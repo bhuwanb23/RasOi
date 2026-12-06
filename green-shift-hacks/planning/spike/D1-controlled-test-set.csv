@@ -1,0 +1,69 @@
+# D.1 controlled test set — 60 images, shoot BEFORE the spike (8 Dec 2026) on the demo phone.
+# Protocol: same phone camera, ambient kitchen light, single items, as-purchased condition.
+# For produce: one whole item per frame. Cooked dishes: in the actual serving vessel, two angles (wide + overhead).
+# Staples: photograph the packaging as purchased (bag/packet/tray/cup). Multi-item: 2–3 items on counter.
+# Shelf: 3–5 items on an open fridge shelf, as stored.
+# Score top-1: "correct" = Mirage's label maps (per the D.3 mapper, when it exists) to the correct food_items row.
+# Multi-item photos pass if >=50% of items are correct. Overall pass = >=48/60 (>=80%).
+# Columns: id,category,condition,item_as_shot,expected_seed_slug
+id,category,condition,item_as_shot,expected_seed_slug
+1,vegetable,white_bg,Tomato,tomato
+2,vegetable,white_bg,Onion,onion
+3,vegetable,white_bg,Potato,potato
+4,vegetable,white_bg,Coriander leaves (bunch),coriander-leaves
+5,vegetable,white_bg,Curry leaves (sprigs),curry-leaves
+6,vegetable,white_bg,Green chilli,green-chilli
+7,vegetable,white_bg,Brinjal (eggplant),brinjal
+8,vegetable,white_bg,Ladies finger (okra),ladies-finger
+9,vegetable,white_bg,Carrot,carrot
+10,vegetable,white_bg,Beans,beans
+11,vegetable,kitchen_counter,Tomato,tomato
+12,vegetable,kitchen_counter,Onion,onion
+13,vegetable,kitchen_counter,Potato,potato
+14,vegetable,kitchen_counter,Coriander leaves (bunch),coriander-leaves
+15,vegetable,kitchen_counter,Curry leaves (sprigs),curry-leaves
+16,vegetable,kitchen_counter,Green chilli,green-chilli
+17,vegetable,kitchen_counter,Brinjal (eggplant),brinjal
+18,vegetable,kitchen_counter,Ladies finger (okra),ladies-finger
+19,vegetable,kitchen_counter,Carrot,carrot
+20,vegetable,kitchen_counter,Beans,beans
+21,fruit,white_bg,Banana,banana
+22,fruit,white_bg,Mango,mango
+23,fruit,white_bg,Lemon,lemon
+24,fruit,white_bg,Apple,apple
+25,fruit,white_bg,Grapes,grapes
+26,fruit,kitchen_counter,Banana,banana
+27,fruit,kitchen_counter,Mango,mango
+28,fruit,kitchen_counter,Lemon,lemon
+29,fruit,kitchen_counter,Apple,apple
+30,fruit,kitchen_counter,Grapes,grapes
+31,staple,as_purchased,Rice bag,raw-rice
+32,staple,as_purchased,Toor dal bag,toor-dal
+33,staple,as_purchased,Milk packet,milk
+34,staple,as_purchased,Curd cup,curd
+35,staple,as_purchased,Eggs tray,eggs
+36,staple,as_purchased,Paneer packet,paneer
+37,staple,kitchen_counter,Rice bag,raw-rice
+38,staple,kitchen_counter,Toor dal bag,toor-dal
+39,staple,kitchen_counter,Milk packet,milk
+40,staple,kitchen_counter,Curd cup,curd
+41,staple,kitchen_counter,Eggs tray,eggs
+42,staple,kitchen_counter,Paneer packet,paneer
+43,cooked,serving_vessel_wide,Cooked rice,cooked-rice
+44,cooked,serving_vessel_wide,Sambar,sambar
+45,cooked,serving_vessel_wide,Coriander chutney,coriander-chutney
+46,cooked,serving_vessel_wide,Poriyal,vegetable-poriyal
+47,cooked,serving_vessel_wide,Chapati,chapati-leftover
+48,cooked,serving_vessel_overhead,Cooked rice,cooked-rice
+49,cooked,serving_vessel_overhead,Sambar,sambar
+50,cooked,serving_vessel_overhead,Coriander chutney,coriander-chutney
+51,cooked,serving_vessel_overhead,Poriyal,vegetable-poriyal
+52,cooked,serving_vessel_overhead,Chapati,chapati-leftover
+53,multi_item,counter_2to3,Two items (e.g., tomato + onion),multi
+54,multi_item,counter_2to3,Two items (e.g., milk packet + eggs),multi
+55,multi_item,counter_2to3,Three items (e.g., potato + beans + carrot),multi
+56,multi_item,counter_2to3,Three items (e.g., coriander + green chilli + coconut),multi
+57,open_fridge_shelf,fridge_3to5,Open fridge shelf (3–5 items, as stored),multi
+58,open_fridge_shelf,fridge_3to5,Open fridge shelf (3–5 items, as stored),multi
+59,open_fridge_shelf,fridge_3to5,Open fridge shelf (3–5 items, as stored),multi
+60,open_fridge_shelf,fridge_3to5,Open fridge shelf (3–5 items, as stored),multi

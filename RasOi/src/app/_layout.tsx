@@ -1,4 +1,6 @@
-import { Stack } from 'expo-router';
+import { useEffect } from 'react';
+import { Stack, useRouter } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -42,6 +44,17 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
 }
 
 export default function RootLayout() {
+  const router = useRouter();
+  // C.7 spec: a notification tap opens Inventory (B.5), never a specific item.
+  // Fires on cold start AND when the app is foregrounded by the tap (hook-driven).
+  const lastResponse = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    const screen = lastResponse?.notification?.request?.content?.data?.screen;
+    if (screen === 'inventory') {
+      try { router.push('/(tabs)/inventory'); } catch (err) { console.warn('[notifications] tap routing failed', err); }
+    }
+  }, [lastResponse, router]);
+
   return (
     <SafeAreaProvider>
       <GestureHandlerRootView style={{ flex: 1 }}>

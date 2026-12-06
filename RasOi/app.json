@@ -20,7 +20,10 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "softwareKeyboardLayoutMode": "resize",
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "POST_NOTIFICATIONS"
+      ]
     },
     "web": {
       "output": "server",
@@ -49,6 +52,6 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "description": "Use-it-first kitchen companion — scan or type what is on hand, cook what is about to spoil, see it honestly."
+    "description": "Use-it-first kitchen companion \u2014 scan or type what is on hand, cook what is about to spoil, see it honestly."
   }
 }

@@ -1,8 +1,10 @@
 /**
  * B.6 — Type-to-Add. First-class add path — not a fallback, not apologized for.
  * "Add Items" is the screen title, period. Sections cover the 50-item seed.
- * SHELL DATA: recently-added chips + sheet writes are demo-shell — no DB write yet
- * (Phase C routes through inventoryStore.addItem).
+ * LIVE (Phase C): adds through inventoryStore.addItem (C.1 estimate); recently-added chips
+ * are derived from the newest inventory rows — never a hardcoded list.
+ * Piece-priced rows (unit='piece': eggs, coconut, idli/chapati leftovers) store the COUNT in
+ * quantity_g — grams are meaningless for those; the C.1 engine never sees quantity, only storage class.
  */
 import { useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -14,10 +16,8 @@ import { foodIcon } from '../lib/utils/foodIcons';
 import { QuickAddSheet, type QuickAddSheetItem } from '../components/common/QuickAddSheet';
 import type { StorageClass } from '../types/food';
 import { useAppStore } from '../stores/appStore';
-
-// SHELL DATA — recently-added chips (Phase C reads recents from SQLite)
-const SHELL_RECENTLY_ADDED = ['tomato', 'milk', 'coriander-leaves'];
-// SHELL DATA END
+import { useInventoryStore } from '../stores/inventoryStore';
+import { parseQuantityToGrams } from '../lib/utils/unitConversions';
 
 const MUT = '#6B6B60';
 
@@ -48,6 +48,8 @@ export default function ManualAddScreen() {
   const router = useRouter();
   const defaultStorageSetting = useAppStore((st) => st.defaultStorage);
   const searchRef = useRef<any>(null);
+  const inventoryItems = useInventoryStore((st) => st.items); // already newest-first by added_date
+  const recentlyAdded = [...new Set(inventoryItems.map((i) => i.food_item_slug).filter((x): x is string => !!x))].slice(0, 8);
   const [query, setQuery] = useState('');
   const [sheetItem, setSheetItem] = useState<QuickAddSheetItem | null>(null);
   const [snack, setSnack] = useState<string | null>(null);
@@ -76,9 +78,26 @@ export default function ManualAddScreen() {
     });
   };
 
-  const onAdd = ({ quantity, unit }: { storage: StorageClass; quantity: number; unit: string }) => {
-    // Shell: nothing is persisted — Phase C does the real inventoryStore.addItem write.
-    setSnack(`${sheetItem?.name ?? 'Item'} added ✓ (demo — not saved yet)`);
+  const onAdd = ({ storage, quantity, unit, userReduceDays, tipApplied }: { storage: StorageClass; quantity: number; unit: string; userReduceDays: number; tipApplied: boolean }) => {
+    const item = sheetItem;
+    if (!item) { setSnack('Not added — try again'); return; }
+    const f = FOOD_ITEMS.find((x) => x.name === item.name);
+    // ml ≈ 1 g (water-based). unit='piece' rows store the count itself — grams are meaningless there.
+    const quantityG =
+      unit === 'piece' || (f != null && f.unit === 'piece')
+        ? Math.max(1, Math.round(quantity))
+        : parseQuantityToGrams(`${quantity}${unit}`) ?? Math.max(0, Math.round(quantity));
+    const id = useInventoryStore.getState().addItem({
+      foodItemIdOrSlug: f?.slug ?? null,
+      name: item.name,
+      quantityG,
+      storage,                    // C.1 estimates from storage class only — never from quantity
+      addedVia: 'manual',
+      userReduceDays,
+      tipApplied,
+    });
+    if (id === null) { setSnack('Not saved — database unavailable'); setSheetItem(null); return; }
+    setSnack(`${item.name} added ✓ — estimate set from today`);
     setSheetItem(null);
   };
 
@@ -115,11 +134,11 @@ export default function ManualAddScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl, gap: spacing.xs }} keyboardShouldPersistTaps="handled">
-        {!q && SHELL_RECENTLY_ADDED.length > 0 ? (
+        {!q && recentlyAdded.length > 0 ? (
           <>
             <List.Subheader style={{ textTransform: 'uppercase', color: MUT }}>Recently added</List.Subheader>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.md, gap: spacing.xs }}>
-              {SHELL_RECENTLY_ADDED.map((slug) => {
+              {recentlyAdded.map((slug) => {
                 const f = FOOD_ITEMS.find((i) => i.slug === slug);
                 return f ? <Chip key={slug} icon={() => <Text>{foodIcon(slug)}</Text>} onPress={() => openSheet(slug)}>{f.name}</Chip> : null;
               })}

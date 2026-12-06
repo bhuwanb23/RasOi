@@ -1,8 +1,12 @@
 /**
- * B.4 — Review gate before anything touches inventory. Available for scan + type-to-add paths.
+ * B.4 — Review gate before anything touches inventory. Detection results arrive via the
+ * `detections` navigation param (JSON array), produced only by the Phase D capture flow
+ * (CAMERA_AVAILABLE). With no detections the screen renders an empty state that routes to
+ * type-to-add — it NEVER shows sample/demo detections.
  * Copy rule (absolute): never say "confidence" or a percentage to the user —
  * say "Not sure about this one." Group headers are "Looks right" / "Not sure about this one".
- * SHELL DATA below — replaced by scanStore → confirmAndAddToInventory in Phase C.
+ * Phase C wires the WRITE path: "Add N items" routes each confirmed row through
+ * inventoryStore.addItem (C.1 engine, addedVia: 'scan').
  */
 import { useState } from 'react';
 import { ScrollView, View, Image } from 'react-native';
@@ -15,36 +19,74 @@ import { FOOD_ITEMS } from '../lib/data/foodItems';
 import type { StorageClass } from '../types/food';
 import { calculateShelfLife } from '../lib/engines/shelfLife';
 import { useAppStore } from '../stores/appStore';
+import { useInventoryStore } from '../stores/inventoryStore';
+import { foodIcon } from '../lib/utils/foodIcons';
+import { parseQuantityToGrams } from '../lib/utils/unitConversions';
 import { todayISO } from '../lib/utils/dateHelpers';
 
-// ═══════════════════════════════════════════════
-// SHELL DATA — Replace in Phase C (scanStore → confirmAndAddToInventory)
-// Search: "SHELL DATA" to find all replacement points
-// ═══════════════════════════════════════════════
-interface ShellScanResult {
+interface ScanResult {
   id: string; name: string; icon: string; confidence: number;
   storage: StorageClass; shelfLife: number | null;
   quantity: number; unit: 'g' | 'ml' | 'piece';
   suggestions?: string[];
 }
-const SHELL_SCAN_RESULTS: ShellScanResult[] = [
-  { id: 'r1', name: 'Tomato',       icon: '🍅', confidence: 0.92, storage: 'fridge', shelfLife: 10, quantity: 500, unit: 'g' },
-  { id: 'r2', name: 'Coriander',    icon: '🌿', confidence: 0.88, storage: 'fridge', shelfLife: 4,  quantity: 100, unit: 'g' },
-  { id: 'r3', name: 'Green leaves', icon: '🌿', confidence: 0.45, storage: 'fridge', shelfLife: null, quantity: 100, unit: 'g', suggestions: ['Coriander', 'Mint', 'Curry Leaves'] },
-];
-// ═══════════════════════════════════════════════
-// SHELL DATA END
-// ═══════════════════════════════════════════════
+
+/** Parse the `detections` param (Phase D output). Unknown/invalid payloads → [] — never a crash, never sample data. */
+function parseDetections(raw: string | undefined): ScanResult[] {
+  if (!raw) return [];
+  try {
+    const arr = JSON.parse(raw) as unknown;
+    if (!Array.isArray(arr)) return [];
+    const out: ScanResult[] = [];
+    for (const [i, row] of Array.from(arr.entries() as Iterable<any>) ) {
+      const name = typeof row?.name === 'string' ? row.name : null;
+      if (!name) continue;
+      const confidence = typeof row?.confidence === 'number' ? row.confidence : 0.5;
+      const storage: StorageClass = ['counter', 'fridge', 'freezer'].includes(row?.storage) ? row.storage : 'fridge';
+      const unit = ['g', 'ml', 'piece'].includes(row?.unit) ? row.unit : 'g';
+      const quantity = typeof row?.quantity === 'number' && row.quantity > 0 ? row.quantity : 500;
+      const matched = FOOD_ITEMS.find((f) => f.slug === row?.slug || f.name.toLowerCase() === name.toLowerCase());
+      out.push({
+        id: `det-${i}`,
+        name: matched?.name ?? name,
+        icon: foodIcon(matched?.slug),
+        confidence,
+        storage,
+        shelfLife: null,
+        quantity,
+        unit,
+        suggestions: Array.isArray(row?.suggestions) ? row.suggestions.filter((x: unknown) => typeof x === 'string') : undefined,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/** quantity → stored number: grams (ml≈1 g), or the piece count itself for unit='piece'. */
+function toStoredQuantity(quantity: number, unit: string, matchedUnit: string | undefined): number {
+  if (unit === 'piece' || matchedUnit === 'piece') return Math.max(1, Math.round(quantity));
+  return parseQuantityToGrams(`${quantity}${unit}`) ?? Math.max(0, Math.round(quantity));
+}
 
 const MUT = '#6B6B60';
 
 export default function ScanResultsScreen() {
   const router = useRouter();
-  const { imageUri } = useLocalSearchParams<{ imageUri?: string }>();
-  const [items, setItems] = useState(SHELL_SCAN_RESULTS);
+  const { imageUri, detections } = useLocalSearchParams<{ imageUri?: string; detections?: string }>();
+  const [items, setItems] = useState<ScanResult[]>(() => parseDetections(detections).map((i) => ({ ...i, shelfLife: seedShelfLifeInit(i.name, i.storage) })));
+  // C.1 estimate for parsed detections — storage-aware, user's global caution applied. Freezer fallback mirrors saveEdit.
+  function seedShelfLifeInit(name: string, storage: StorageClass): number | null {
+    const f = FOOD_ITEMS.find((i) => i.name.toLowerCase() === name.toLowerCase());
+    if (!f) return null;
+    const r = calculateShelfLife({ foodItem: f, storageMethod: storage, addedDate: todayISO(), userReduceDays: useAppStore.getState().defaultReduceDays });
+    return r.baseShelfLifeDays == null ? null : r.shelfLifeDays;
+  }
   const [editId, setEditId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [snackVisible, setSnackVisible] = useState(false);
+  const [snackMessage, setSnackMessage] = useState('Saved');
   const globalReduceDays = useAppStore((st) => st.defaultReduceDays);
 
   const editing = items.find((i) => i.id === editId) ?? null;
@@ -52,7 +94,7 @@ export default function ScanResultsScreen() {
   const [editStorage, setEditStorage] = useState<StorageClass>('fridge');
   const [editQty, setEditQty] = useState(500);
 
-  const openEdit = (item: ShellScanResult) => {
+  const openEdit = (item: ScanResult) => {
     setEditId(item.id);
     setEditName(item.name);
     setEditStorage(item.storage);
@@ -90,8 +132,22 @@ export default function ScanResultsScreen() {
   const low = items.filter((i) => i.confidence < 0.7);
 
   const onAddAll = () => {
-    // Shell: nothing is persisted — Phase C does the real batch write. The snackbar says so.
+    // Phase C — real batch write: one inventoryStore.addItem per confirmed row (C.1 engine, addedVia: 'scan').
+    let added = 0;
+    for (const item of items) {
+      const matched = FOOD_ITEMS.find((f) => f.name.toLowerCase() === item.name.toLowerCase());
+      const id = useInventoryStore.getState().addItem({
+        foodItemIdOrSlug: matched?.slug ?? null,
+        name: item.name,
+        quantityG: toStoredQuantity(item.quantity, item.unit, matched?.unit),
+        storage: item.storage,
+        addedVia: 'scan',
+        userReduceDays: globalReduceDays,
+      });
+      if (id !== null) added += 1;
+    }
     setSnackVisible(true);
+    setSnackMessage(`Added ${added} of ${items.length} item${items.length === 1 ? '' : 's'} to your pantry`);
   };
 
   if (items.length === 0) {
@@ -185,7 +241,7 @@ export default function ScanResultsScreen() {
       </Portal>
 
       <Snackbar visible={snackVisible} onDismiss={() => { setSnackVisible(false); router.replace('/(tabs)/inventory'); }} duration={3000} action={{ label: 'Open Pantry', onPress: () => { setSnackVisible(false); router.replace('/(tabs)/inventory'); } }}>
-        Demo shell — items are not saved yet (Phase C wires the write)
+        {snackMessage}
       </Snackbar>
     </View>
   );

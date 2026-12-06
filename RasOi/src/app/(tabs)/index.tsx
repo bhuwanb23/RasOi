@@ -1,6 +1,6 @@
 /**
- * B.2 — Home / Dashboard. Use-Soon queue + impact teaser are SHELL DATA (Phase C wires stores);
- * the "Cook this first" card is LIVE — Phase C.2 engine via recipeStore (calculateSuggestions on focus).
+ * B.2 — Home / Dashboard. LIVE: Use-Soon queue (inventoryStore.items — daysRemaining ≤ 0
+ * first, ≤ 6 days after), "Cook this first" (C.2 engine), "This week" teaser (C.3/C.8 impactStore).
  * Metric labels are absolute (see decision-log): never "₹ saved", never point-CO₂e.
  */
 import { useEffect } from 'react';
@@ -9,27 +9,11 @@ import { Text, Appbar, Card, List, Button, Chip, IconButton } from 'react-native
 import { useRouter } from 'expo-router';
 import { useRecipeStore } from '../../stores/recipeStore';
 import { useImpactStore } from '../../stores/impactStore';
+import { useInventoryStore } from '../../stores/inventoryStore';
 import { palette, spacing } from '../../theme';
 import { UrgencyChip } from '../../components/common/UrgencyChip';
 import { EmptyState } from '../../components/common/EmptyState';
-
-// ═══════════════════════════════════════════════
-// SHELL DATA — Replace with Zustand store in Phase C
-// Search: "SHELL DATA" to find all replacement points
-// ═══════════════════════════════════════════════
-const SHELL_HAS_ITEMS = true;
-
-const SHELL_USE_SOON = [
-  { id: 1, name: 'Coriander', nameTamil: 'கொத்தமல்லி', icon: '🌿', storage: 'Fridge', daysLeft: 0 },
-  { id: 2, name: 'Milk',      nameTamil: 'பால்',         icon: '🥛', storage: 'Fridge', daysLeft: 0 },
-  { id: 3, name: 'Tomato',    nameTamil: 'தக்காளி',       icon: '🍅', storage: 'Fridge', daysLeft: 2 },
-  { id: 4, name: 'Toor Dal',  nameTamil: 'தூவர் பருப்பு', icon: '🫘', storage: 'Fridge', daysLeft: 3 },
-];
-const SHELL_EXTRA_COUNT = 2;
-
-// ═══════════════════════════════════════════════
-// SHELL DATA END
-// ═══════════════════════════════════════════════
+import { foodIcon } from '../../lib/utils/foodIcons';
 
 const COLOR_TEXT = '#1A1A1A';
 const COLOR_MUTED = '#6B6B60';
@@ -39,10 +23,15 @@ export default function HomeScreen() {
   const router = useRouter();
   const cookTonight = useRecipeStore((st) => st.cookTonightRecipe);
   const thisWeek = useImpactStore((st) => st.thisWeek);
+  const items = useInventoryStore((st) => st.items);
   useEffect(() => {
+    useInventoryStore.getState().loadFromDB();
     useRecipeStore.getState().calculateSuggestions();
     useImpactStore.getState().loadAllStats();
   }, []);
+
+  const useSoon = items.filter((i) => i.daysRemaining !== null && i.daysRemaining <= 6).slice(0, 4);
+  const extraSoon = items.filter((i) => i.daysRemaining !== null && i.daysRemaining <= 6).length - useSoon.length;
 
   return (
     <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
@@ -60,21 +49,22 @@ export default function HomeScreen() {
 
         {/* Section 1 — Use soon queue */}
         <List.Subheader style={{ textTransform: 'uppercase', color: COLOR_MUTED, paddingBottom: 0 }}>Use soon</List.Subheader>
-        {SHELL_HAS_ITEMS ? (
+        {useSoon.length > 0 ? (
           <Card mode="outlined" style={{ marginHorizontal: spacing.md, borderRadius: 16, borderColor: palette.surfaceVariant }}>
-            {SHELL_USE_SOON.map((item, i) => (
+            {useSoon.map((item, i) => (
               <View key={item.id}>
                 {i > 0 ? <View style={{ height: 1, backgroundColor: palette.surfaceVariant, marginHorizontal: spacing.md }} /> : null}
                 <List.Item
                   title={item.name}
-                  description={item.storage}
-                  left={() => <Text style={{ fontSize: 22, alignSelf: 'center', paddingLeft: spacing.sm }}>{item.icon}</Text>}
-                  right={() => <View style={{ justifyContent: 'center', paddingRight: spacing.sm }}><UrgencyChip daysLeft={item.daysLeft} size="sm" /></View>}
+                  description={item.storage_method === 'freezer' ? 'Freezer' : item.storage_method === 'counter' ? 'Counter' : 'Fridge'}
+                  left={() => <Text style={{ fontSize: 22, alignSelf: 'center', paddingLeft: spacing.sm }}>{foodIcon(item.food_item_slug)}</Text>}
+                  right={() => <View style={{ justifyContent: 'center', paddingRight: spacing.sm }}><UrgencyChip daysLeft={item.daysRemaining} size="sm" /></View>}
+                  onPress={() => router.push('/(tabs)/inventory')}
                 />
               </View>
             ))}
             <Button mode="text" textColor="#2E7D32" onPress={() => router.push('/(tabs)/inventory')} style={{ alignSelf: 'flex-start', marginLeft: spacing.sm, marginBottom: spacing.xs }}>
-              + {SHELL_EXTRA_COUNT} more items expiring this week →
+              {extraSoon > 0 ? `+ ${extraSoon} more items expiring this week →` : 'See pantry →'}
             </Button>
           </Card>
         ) : (

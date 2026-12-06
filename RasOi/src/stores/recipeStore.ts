@@ -93,7 +93,7 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
 
   markRecipeCooked: (input) => {
     if (!dbRef) return;
-    markRecipeCookedQuery(dbRef, input);          // INSERT history + log 'used' outcomes (earliest expiry first)
+    markRecipeCookedQuery(dbRef, input);          // INSERT history + log 'used' outcomes (earliest expiry first); throws on unknown slug — caller (B.8) catches and says so
     get().loadHistory();
     get().calculateSuggestions();                  // repeat penalty (−15) now applies — C.2
     useImpactStore.getState().loadAllStats();      // the cook just logged outcomes — recompute tallies (C.4 Step 6)

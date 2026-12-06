@@ -76,7 +76,20 @@ export function calculateOutcomeImpact(
   quantityG: number,
   pricePerUnitInr: number | null | undefined,
   co2ePerKg: number | null | undefined,
+  /** Joined food_items.unit. 'piece' rows: quantityG is a COUNT — mass is never invented, CO₂e (per-kg factors) doesn't apply. */
+  unit?: string | null,
 ): OutcomeImpact {
+  if (unit === 'piece') {
+    const count = Math.max(0, Math.round(quantityG));
+    const consumed = outcome === 'used';
+    return {
+      kgInvolved: 0,   // mass unknown for piece-priced items — never guessed
+      kgCounted: 0,
+      rupeeValue: consumed && pricePerUnitInr != null ? count * pricePerUnitInr : 0,
+      co2eValue: 0,
+      usedCo2eFactor: false,
+    };
+  }
   const kgInKg = Math.max(0, quantityG) / 1000;
   const counts = outcome === 'used' || outcome === 'frozen';
   const consumed = outcome === 'used';

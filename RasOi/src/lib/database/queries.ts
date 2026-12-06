@@ -18,6 +18,9 @@ export interface InventoryRow {
   user_reduce_days: number;   // C.1: user caution subtraction (0 = none)
   tip_applied: number;        // 0/1: user ticked "Applied tip" at add time
   muted_until: string | null; // C.4: reminder snooze ("still have"); C.7 reads it to skip notifications
+  name_tamil: string | null;        // joined from food_items (display aid; unreviewed Tamil)
+  price_per_unit_inr: number | null; // joined from food_items (₹ estimate; kg-priced items only at call sites)
+  unit: string | null;              // joined from food_items ('piece'-priced items never get mass-derived ₹)
 }
 
 export function listFoodItems(db: SQLiteDatabase): Array<{ id: number; slug: string; name: string; unit: string }> {
@@ -35,7 +38,7 @@ export function searchFoodItems(db: SQLiteDatabase, prefix: string, limit = 8): 
 export interface NewInventoryEntry {
   foodItemIdOrSlug: number | string | null;
   name: string;
-  quantityG: number;                    // grams; see parseQuantityToGrams / default 500
+  quantityG: number;                    // grams; see parseQuantityToGrams / default 500. EXCEPTION: unit='piece' rows store the piece COUNT here (eggs, coconut, idli/chapati leftovers) — mass is meaningless there and call sites must branch on joined food_items.unit.
   storage: StorageClass;
   addedVia: 'scan' | 'manual' | 'quick_add';
   userReduceDays?: number;              // C.1: 0/1/2 — user's own caution; persisted per item
@@ -213,7 +216,8 @@ export function getExpiringSoon(db: SQLiteDatabase, maxDays = 7): InventoryItemW
 export function listInventory(db: SQLiteDatabase): InventoryRow[] {
   return db.getAllSync<InventoryRow>(
     `SELECT i.id, i.food_item_id, f.slug AS food_item_slug, i.name, i.quantity_g, i.storage_method,
-            i.added_date, i.estimated_expiry, i.status, i.user_reduce_days, i.tip_applied, i.muted_until
+            i.added_date, i.estimated_expiry, i.status, i.user_reduce_days, i.tip_applied, i.muted_until,
+            f.name_tamil AS name_tamil, f.price_per_unit_inr AS price_per_unit_inr, f.unit AS unit
        FROM inventory i LEFT JOIN food_items f ON f.id = i.food_item_id
       WHERE i.status = 'active'
       ORDER BY i.estimated_expiry IS NULL, i.estimated_expiry ASC`
@@ -279,14 +283,14 @@ export function logOutcome(
   }
 
   // Step 2 — food item for price/CO₂e (may be null for free-text items)
-  const item = db.getFirstSync<{ quantity_g: number; food_item_slug: string | null; price: number | null; co2e: number | null }>(
-    `SELECT i.quantity_g, f.slug AS food_item_slug, f.price_per_unit_inr AS price, f.co2e_per_kg AS co2e
+  const item = db.getFirstSync<{ quantity_g: number; food_item_slug: string | null; price: number | null; co2e: number | null; unit: string | null }>(
+    `SELECT i.quantity_g, f.slug AS food_item_slug, f.price_per_unit_inr AS price, f.co2e_per_kg AS co2e, f.unit AS unit
        FROM inventory i LEFT JOIN food_items f ON f.id = i.food_item_id WHERE i.id = ?`,
     [inventoryId]
   );
 
-  // Step 3 — per-item impact (C.3 engine)
-  const impact = calculateOutcomeImpact(outcome, item?.quantity_g ?? 0, item?.price, item?.co2e);
+  // Step 3 — per-item impact (C.3 engine; piece-priced rows: count × per-piece price, mass excluded — never invented)
+  const impact = calculateOutcomeImpact(outcome, item?.quantity_g ?? 0, item?.price, item?.co2e, item?.unit);
 
   // Step 4 — insert the outcome row
   const res = db.runSync(
@@ -468,19 +472,27 @@ export function getRecentRecipeIds(db: SQLiteDatabase, limit = 5): number[] {
 //    recipeStore.markRecipeCooked, not here: this layer writes, the store layer renders.
 
 export interface MarkRecipeCookedInput {
-  recipeId: number;
-  ingredientsUsed: Array<{ foodItemId: number; name: string }>;
+  recipeId?: number;          // pass either id...
+  recipeSlug?: string;        // ...or slug (resolved via getRecipeIdBySlug). Screens route by slug.
+  ingredientsUsed: Array<{ foodItemId: number; name: string }>;   // numeric food_items ids (not slugs)
   wasSuggested: boolean;
+}
+
+/** Resolve a recipes.slug to its integer id. null when not present (curated seed not run?). */
+export function getRecipeIdBySlug(db: SQLiteDatabase, slug: string): number | null {
+  return db.getFirstSync<{ id: number }>('SELECT id FROM recipes WHERE slug = ?', [slug])?.id ?? null;
 }
 
 export interface MarkRecipeCookedResult { historyId: number; outcomesLogged: number }
 
 export function markRecipeCooked(db: SQLiteDatabase, input: MarkRecipeCookedInput): MarkRecipeCookedResult {
+  const recipeId = input.recipeId ?? (input.recipeSlug ? getRecipeIdBySlug(db, input.recipeSlug) : null);
+  if (recipeId == null) throw new Error(`[recipes] markRecipeCooked: no recipe row for slug '${input.recipeSlug}'`);
   const nowIso = new Date().toISOString();
   const res = db.runSync(
     `INSERT INTO recipe_history (recipe_id, date_cooked, ingredients_used, was_app_suggested, created_at)
      VALUES (?,?,?,?,?)`,
-    [input.recipeId, todayISO(), JSON.stringify(input.ingredientsUsed), input.wasSuggested ? 1 : 0, nowIso]
+    [recipeId, todayISO(), JSON.stringify(input.ingredientsUsed), input.wasSuggested ? 1 : 0, nowIso]
   );
   const historyId = Number(res.lastInsertRowId);
 
@@ -496,7 +508,7 @@ export function markRecipeCooked(db: SQLiteDatabase, input: MarkRecipeCookedInpu
       [fid]
     );
     if (!match) continue; // nothing in pantry — history row still records the cook
-    const r = logOutcome(db, match.id, 'used', input.recipeId);
+    const r = logOutcome(db, match.id, 'used', recipeId);
     if (!r.alreadyLogged && r.outcomeId != null) outcomesLogged += 1;
   }
   return { historyId, outcomesLogged };

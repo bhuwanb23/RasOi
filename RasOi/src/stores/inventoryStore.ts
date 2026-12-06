@@ -6,16 +6,16 @@
 import { create } from 'zustand';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import {
-  listInventory, addInventoryItem, updateInventoryItem as updateInventoryItemQuery,
+  getActiveInventory, addInventoryItem, updateInventoryItem as updateInventoryItemQuery,
   removeInventoryItem as removeInventoryItemQuery,
   logOutcome as logOutcomeQuery, undoOutcome as undoOutcomeQuery,
-  type InventoryRow, type NewInventoryEntry, type LogOutcomeResult,
+  type InventoryItemWithDays, type NewInventoryEntry, type LogOutcomeResult,
 } from '../lib/database/queries';
 import { useImpactStore } from './impactStore';
 import { useRecipeStore } from './recipeStore';
 import { refreshNotificationSchedules } from '../lib/engines/notificationScheduler';
 import type { OutcomeKind } from '../types/inventory';
-import { todayISO, addDays } from '../lib/utils/dateHelpers';
+import { todayISO } from '../lib/utils/dateHelpers';
 
 let dbRef: SQLiteDatabase | null = null;
 export function registerInventoryDb(db: SQLiteDatabase): void { dbRef = db; }
@@ -23,10 +23,10 @@ export function registerInventoryDb(db: SQLiteDatabase): void { dbRef = db; }
 const EXPIRING_SOON_DAYS = 7;
 
 interface InventoryState {
-  items: InventoryRow[];
+  items: InventoryItemWithDays[];
   isLoading: boolean;
-  expiringToday: InventoryRow[];
-  expiringThisWeek: InventoryRow[];
+  expiringToday: InventoryItemWithDays[];   // overdue or due today (daysRemaining <= 0)
+  expiringThisWeek: InventoryItemWithDays[]; // due within 7 days after today
   // spec actions
   loadFromDB: () => void;
   addItem: (entry: Omit<NewInventoryEntry, 'addedVia'> & { addedVia?: NewInventoryEntry['addedVia'] }) => number | null;
@@ -41,11 +41,9 @@ interface InventoryState {
   refreshExpiring: () => void;
 }
 
-function derive(items: InventoryRow[]): { today: InventoryRow[]; week: InventoryRow[] } {
-  const todayEnd = todayISO();
-  const weekEnd = addDays(todayISO(), EXPIRING_SOON_DAYS);
-  const today = items.filter((i) => i.estimated_expiry != null && i.estimated_expiry <= todayEnd);
-  const week = items.filter((i) => i.estimated_expiry != null && i.estimated_expiry > todayEnd && i.estimated_expiry <= weekEnd);
+function derive(items: InventoryItemWithDays[]): { today: InventoryItemWithDays[]; week: InventoryItemWithDays[] } {
+  const today = items.filter((i) => i.daysRemaining != null && i.daysRemaining <= 0);
+  const week = items.filter((i) => i.daysRemaining != null && i.daysRemaining >= 1 && i.daysRemaining <= EXPIRING_SOON_DAYS);
   return { today, week };
 }
 
@@ -65,7 +63,7 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
 
   loadFromDB: () => {
     if (!dbRef) return;
-    const items = listInventory(dbRef);
+    const items = getActiveInventory(dbRef);
     const { today, week } = derive(items);
     set({ items, expiringToday: today, expiringThisWeek: week, isLoading: false });
   },

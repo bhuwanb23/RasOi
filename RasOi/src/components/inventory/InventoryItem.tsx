@@ -1,9 +1,9 @@
 /**
- * Phase B spec — one inventory row. Swipe gestures reveal actions (UI only; no logic).
- * Swipe left → Edit + Remove. Swipe right → outcome buttons (Used / Frozen).
+ * Phase B spec — one inventory row. Swipe gestures reveal actions.
+ * Swipe left → Edit + Remove. Swipe right → outcome buttons (Used / Frozen / Still have / Tossed) — wired to real writes in Phase C.5/B.5.
  * Quantity always prefixed "~". The spec props are extended with the optional action
  * callbacks the revealed buttons need (onEdit/onRemove/onOutcome) — documented deviation.
- * Phase C wires them to the stores; nothing here writes to SQLite.
+ * Wired at the screen layer (inventoryStore) in Phase C — this component stays presentation-only.
  */
 import { View, Pressable } from 'react-native';
 import { Text, Surface } from 'react-native-paper';
