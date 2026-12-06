@@ -3,6 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { addDays, todayISO } from '../utils/dateHelpers';
 import { calculateShelfLife } from '../engines/shelfLife';
 import { FOOD_ITEMS } from '../data/foodItems';
+import type { RecipeIngredient } from '../engines/recipeScoring';
 import type { StorageClass } from '../../types/food';
 import type { OutcomeKind } from '../../types/inventory';
 
@@ -170,4 +171,65 @@ export function getImpactRaw(db: SQLiteDatabase, periodDays?: number): ImpactRaw
     }
   }
   return t;
+}
+
+// ── C.2 recipe scoring support ──────────────────────────────────────────────────
+export interface ParsedRecipeRow {
+  id: number;
+  slug: string;
+  name: string;
+  cookTimeMinutes: number;
+  ingredients: RecipeIngredient[];
+}
+
+/**
+ * Tolerant parser for the recipes.ingredients JSON column.
+ * The seed stores: { food_item_id: int|null, name, quantity_g: number|null, qty: string, optional: boolean }
+ * (note: `optional` is INVERTED vs the spec's `required`).
+ * This normalizes to the spec shape: { foodItemId, name, quantity, required }.
+ * Never trusts either shape blindly — a missing flag defaults to required=true
+ * (conservative: flags the gap rather than hiding the ingredient).
+ */
+export function parseRecipeIngredients(json: string): RecipeIngredient[] {
+  const raw = JSON.parse(json) as Array<Record<string, unknown>>;
+  if (!Array.isArray(raw)) return [];
+  return raw.map((i) => {
+    const fid = i.foodItemId ?? i.food_item_id ?? null;
+    const qty = i.quantity ?? i.qty ?? (i.quantity_g != null ? String(i.quantity_g) : '');
+    let required: boolean;
+    if (typeof i.required === 'boolean') required = i.required;
+    else if (typeof i.optional === 'boolean') required = !i.optional;
+    else required = true; // flagged in comment — inventory gap becomes visible, not silent
+    return {
+      foodItemId: typeof fid === 'number' && Number.isFinite(fid) ? fid : null,
+      name: String(i.name ?? 'Unknown ingredient'),
+      quantity: String(qty ?? ''),
+      required,
+    };
+  });
+}
+
+/** All recipes with parsed, engine-ready ingredients. One bad row never kills the list. */
+export function listRecipesWithIngredients(db: SQLiteDatabase): ParsedRecipeRow[] {
+  const rows = db.getAllSync<{ id: number; slug: string; name: string; ingredients: string; cook_time_minutes: number }>(
+    'SELECT id, slug, name, ingredients, cook_time_minutes FROM recipes ORDER BY id'
+  );
+  const out: ParsedRecipeRow[] = [];
+  for (const r of rows) {
+    try {
+      out.push({ id: r.id, slug: r.slug, name: r.name, cookTimeMinutes: r.cook_time_minutes, ingredients: parseRecipeIngredients(r.ingredients) });
+    } catch {
+      console.warn(`[recipes] skipping recipe ${r.id} (${r.slug}): unparseable ingredients JSON`);
+    }
+  }
+  return out;
+}
+
+/** Last N recipe ids from history — the repeat-penalty input (spec: last 5). */
+export function getRecentRecipeIds(db: SQLiteDatabase, limit = 5): number[] {
+  const rows = db.getAllSync<{ recipe_id: number }>(
+    'SELECT recipe_id FROM recipe_history ORDER BY created_at DESC LIMIT ?',
+    [limit]
+  );
+  return rows.map((r) => r.recipe_id);
 }

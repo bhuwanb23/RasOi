@@ -19,6 +19,9 @@ export interface RecipeSuggestionCardProps {
   atRiskIngredients: AtRiskIngredient[];
   atRiskCount: number;
   isBestMatch?: boolean;
+  /** C.2 — always disclosed, never hidden math, e.g. "Uses 2 expiring item(s): … · Missing: Coconut" */
+  explanation?: string;
+  missingRequired?: string[];
   onPress: () => void;
 }
 
@@ -28,7 +31,7 @@ const URGENCY_TEXT: Record<string, string> = {
   safe: '#2E7D32',
 };
 
-export function RecipeSuggestionCard({ name, cookTime, atRiskIngredients, atRiskCount, isBestMatch = false, onPress }: RecipeSuggestionCardProps) {
+export function RecipeSuggestionCard({ name, cookTime, atRiskIngredients, atRiskCount, isBestMatch = false, explanation, missingRequired, onPress }: RecipeSuggestionCardProps) {
   return (
     <Card mode="outlined" style={{ borderRadius: 16, borderColor: palette.surfaceVariant, marginBottom: 12 }} onPress={onPress} accessibilityRole="button" accessibilityLabel={`Recipe: ${name}`}>
       <Card.Content style={{ gap: spacing.xs }}>
@@ -44,10 +47,14 @@ export function RecipeSuggestionCard({ name, cookTime, atRiskIngredients, atRisk
           <View style={{ gap: 2 }}>
             {atRiskIngredients.map((i) => (
               <Text key={i.name} variant="bodyMedium" style={{ color: URGENCY_TEXT[i.urgency] ?? palette.onSurface }}>
-                ● {i.name} ({i.daysLeft <= 0 ? 'use today' : `~${i.daysLeft}d left`})
+                ● {i.name} ({i.daysLeft <= 0 ? 'use today' : i.daysLeft < 0 ? `overdue by ${-i.daysLeft}d` : `~${i.daysLeft}d left`})
               </Text>
             ))}
           </View>
+        ) : null}
+        {explanation ? <Text variant="bodySmall" style={{ color: palette.onSurfaceVariant }}>{explanation}</Text> : null}
+        {missingRequired && missingRequired.length > 0 ? (
+          <Text variant="bodySmall" style={{ color: palette.onSurfaceVariant }}>Missing: {missingRequired.join(', ')}</Text>
         ) : null}
       </Card.Content>
     </Card>

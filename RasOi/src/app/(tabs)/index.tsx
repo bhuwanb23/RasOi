@@ -1,11 +1,13 @@
 /**
- * B.2 — Home / Dashboard. SHELL DATA: hardcoded placeholders, no store calls.
- * Replace with Zustand store data in Phase C (grep -rn "SHELL DATA" src/).
+ * B.2 — Home / Dashboard. Use-Soon queue + impact teaser are SHELL DATA (Phase C wires stores);
+ * the "Cook this first" card is LIVE — Phase C.2 engine via recipeStore (calculateSuggestions on focus).
  * Metric labels are absolute (see decision-log): never "₹ saved", never point-CO₂e.
  */
+import { useEffect } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Text, Appbar, Card, List, Button, Chip, IconButton } from 'react-native-paper';
 import { useRouter } from 'expo-router';
+import { useRecipeStore } from '../../stores/recipeStore';
 import { palette, spacing } from '../../theme';
 import { UrgencyChip } from '../../components/common/UrgencyChip';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -24,16 +26,6 @@ const SHELL_USE_SOON = [
 ];
 const SHELL_EXTRA_COUNT = 2;
 
-const SHELL_COOK_FIRST = {
-  slug: 'coriander-chutney',
-  name: 'Coriander Chutney',
-  cookTime: 15,
-  atRiskIngredients: [
-    { name: 'Coriander', daysLeft: 0, urgency: 'critical' as const },
-    { name: 'Coconut',   daysLeft: 3, urgency: 'warning'  as const },
-  ],
-  atRiskCount: 2,
-};
 const SHELL_IMPACT_TEASER = {
   itemsUsed: 4, itemsTotal: 7,
   foodCooked: 180,
@@ -45,10 +37,12 @@ const SHELL_IMPACT_TEASER = {
 
 const COLOR_TEXT = '#1A1A1A';
 const COLOR_MUTED = '#6B6B60';
-const URGENCY_TEXT = { critical: '#C62828', warning: '#B26A00' } as const;
+const URGENCY_TEXT = { critical: '#C62828', warning: '#B26A00', safe: '#2E7D32' } as const;
 
 export default function HomeScreen() {
   const router = useRouter();
+  const cookTonight = useRecipeStore((st) => st.cookTonightRecipe);
+  useEffect(() => { useRecipeStore.getState().calculateSuggestions(); }, []);
 
   return (
     <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
@@ -89,25 +83,42 @@ export default function HomeScreen() {
           </Card>
         )}
 
-        {/* Section 2 — Cook this first */}
+        {/* Section 2 — Cook this first (LIVE: C.2 engine via recipeStore; honest score, no hidden math) */}
         <Card mode="elevated" elevation={2} style={{ marginHorizontal: spacing.md, borderRadius: 16, marginTop: spacing.sm }}>
           <Card.Content style={{ gap: spacing.xs }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text variant="labelLarge" style={{ textTransform: 'uppercase', color: COLOR_MUTED }}>Cook this first</Text>
-              <Chip compact style={{ backgroundColor: '#C8E6C9' }} textStyle={{ color: '#2E7D32', fontSize: 11 }}>#1 MATCH</Chip>
+              {cookTonight && cookTonight.score > 0 ? (
+                <Chip compact style={{ backgroundColor: '#C8E6C9' }} textStyle={{ color: '#2E7D32', fontSize: 11 }}>#1 BEST MATCH</Chip>
+              ) : null}
             </View>
-            <Text variant="titleMedium" style={{ color: COLOR_TEXT }}>🍳 {SHELL_COOK_FIRST.name}</Text>
-            <Text variant="labelLarge" style={{ color: COLOR_MUTED }}>Uses:</Text>
-            {SHELL_COOK_FIRST.atRiskIngredients.map((ing) => (
-              <Text key={ing.name} variant="bodyMedium" style={{ color: URGENCY_TEXT[ing.urgency] }}>
-                ● {ing.name} ({ing.daysLeft <= 0 ? 'use today' : `~${ing.daysLeft} days left`})
-              </Text>
-            ))}
-            <Text variant="labelLarge" style={{ color: COLOR_MUTED }}>{SHELL_COOK_FIRST.cookTime} min · {SHELL_COOK_FIRST.atRiskCount} at-risk items</Text>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.xs }}>
-              <Button mode="outlined" textColor="#2E7D32" style={{ borderColor: '#2E7D32' }} onPress={() => router.push(`/recipe/${SHELL_COOK_FIRST.slug}`)}>See Recipe</Button>
-              <Button mode="text" textColor="#2E7D32" onPress={() => router.push('/recipe/suggestions')}>More Recipes →</Button>
-            </View>
+            {cookTonight ? (
+              <>
+                <Text variant="titleMedium" style={{ color: COLOR_TEXT }}>🍳 {cookTonight.recipeName}</Text>
+                <Text variant="bodySmall" style={{ color: COLOR_MUTED }}>{cookTonight.scoreExplanation}{cookTonight.score > 0 ? '' : ' (recipe shown anyway — nothing urgent to use)'}</Text>
+                {cookTonight.atRiskIngredientsUsed.length > 0 ? (
+                  <>
+                    <Text variant="labelLarge" style={{ color: COLOR_MUTED }}>Uses:</Text>
+                    {cookTonight.atRiskIngredientsUsed.map((ing) => (
+                      <Text key={ing.name} variant="bodyMedium" style={{ color: URGENCY_TEXT[ing.urgency] }}>
+                        ● {ing.name} ({ing.daysLeft <= 0 ? 'use today' : `~${ing.daysLeft} days left`})
+                      </Text>
+                    ))}
+                  </>
+                ) : null}
+                <Text variant="labelLarge" style={{ color: COLOR_MUTED }}>{cookTonight.cookTimeMinutes} min · {cookTonight.atRiskIngredientsUsed.length} at-risk item{cookTonight.atRiskIngredientsUsed.length === 1 ? '' : 's'}</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.xs }}>
+                  <Button mode="outlined" textColor="#2E7D32" style={{ borderColor: '#2E7D32' }} onPress={() => router.push(`/recipe/${cookTonight.slug}`)}>See Recipe</Button>
+                  <Button mode="text" textColor="#2E7D32" onPress={() => router.push('/recipe/suggestions')}>More Recipes →</Button>
+                </View>
+              </>
+            ) : (
+              <>
+                <Text variant="titleMedium" style={{ color: COLOR_TEXT }}>Nothing to match yet</Text>
+                <Text variant="bodyMedium" style={{ color: COLOR_MUTED }}>Add what's in your kitchen and RasOi will suggest what to cook first. Even one item helps.</Text>
+                <Button mode="outlined" textColor="#2E7D32" style={{ borderColor: '#2E7D32', alignSelf: 'flex-start' }} onPress={() => router.push('/manual-add')}>Add Items →</Button>
+              </>
+            )}
           </Card.Content>
         </Card>
 

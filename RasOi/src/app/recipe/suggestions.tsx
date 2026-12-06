@@ -1,45 +1,28 @@
 /**
- * B.7 — Cook Tonight. Recipes that use your expiring items first.
- * SHELL DATA — replaced by recipeStore.suggestedRecipes in Phase C
- * (Phase C wires SCORE = Σ (1/daysLeft) × matchCount).
- * AI card: shell → snackbar "Phase D"; never a false success claim.
- * Copy rule: urgency colors on at-risk ingredient text; no other claims.
+ * B.7 — Cook Tonight. LIVE: recipeStore.suggestedRecipes (C.2 urgency-weighted, deterministic).
+ * The 30 curated recipes always show, sorted by the disclosed score — nothing hidden.
+ * "#1 BEST MATCH" shows only when the top score > 0. Weights are hand-tuned heuristics,
+ * not empirically validated. AI card: shell → snackbar "Phase D"; never a false success claim.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Text, Appbar, Button, Card, Snackbar } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { palette, spacing } from '../../theme';
 import { RecipeSuggestionCard } from '../../components/recipe/RecipeSuggestionCard';
 import { EmptyState } from '../../components/common/EmptyState';
-
-// ═══════════════════════════════════════════════
-// SHELL DATA — Replace with recipeStore.suggestedRecipes in Phase C
-// ═══════════════════════════════════════════════
-const SHELL_RECIPES = [
-  { slug: 'coriander-chutney', name: 'Coriander Chutney', cookTime: 15, isBestMatch: true,
-    atRiskIngredients: [
-      { name: 'Coriander', daysLeft: 0, urgency: 'critical' },
-      { name: 'Coconut',   daysLeft: 3, urgency: 'warning'  },
-    ], atRiskCount: 2 },
-  { slug: 'tomato-rasam', name: 'Tomato Rasam', cookTime: 20, isBestMatch: false,
-    atRiskIngredients: [{ name: 'Tomato', daysLeft: 2, urgency: 'warning' }],
-    atRiskCount: 1 },
-  { slug: 'curd-rice', name: 'Curd Rice', cookTime: 5, isBestMatch: false,
-    atRiskIngredients: [{ name: 'Curd', daysLeft: 0, urgency: 'critical' }],
-    atRiskCount: 1 },
-];
-// ═══════════════════════════════════════════════
-// SHELL DATA END
-// ═══════════════════════════════════════════════
+import { useRecipeStore } from '../../stores/recipeStore';
 
 const MUT = '#6B6B60';
 
 export default function SuggestionsScreen() {
   const router = useRouter();
   const [snack, setSnack] = useState<string | null>(null);
+  const suggestedRecipes = useRecipeStore((st) => st.suggestedRecipes);
+  useEffect(() => { useRecipeStore.getState().calculateSuggestions(); }, []);
+  const topScore = suggestedRecipes[0]?.score ?? 0;
 
-  if (SHELL_RECIPES.length === 0) {
+  if (suggestedRecipes.length === 0) {
     return (
       <EmptyState
         icon="🍳"
@@ -60,16 +43,23 @@ export default function SuggestionsScreen() {
 
       <ScrollView contentContainerStyle={{ padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl }}>
         <Text variant="bodyLarge" style={{ color: MUT }}>Recipes that use your expiring items first.</Text>
+        {topScore === 0 ? (
+          <Text variant="bodyMedium" style={{ color: MUT }}>
+            Nothing in your pantry is expiring right now — or your pantry is empty. Recipes shown for inspiration; add items to get matched.
+          </Text>
+        ) : null}
 
-        {SHELL_RECIPES.map((r, idx) => (
+        {suggestedRecipes.map((r, idx) => (
           <RecipeSuggestionCard
             key={r.slug}
             id={idx + 1}
-            name={r.name}
-            cookTime={r.cookTime}
-            isBestMatch={r.isBestMatch}
-            atRiskIngredients={r.atRiskIngredients}
-            atRiskCount={r.atRiskCount}
+            name={r.recipeName}
+            cookTime={r.cookTimeMinutes}
+            isBestMatch={idx === 0 && r.score > 0}
+            atRiskIngredients={r.atRiskIngredientsUsed}
+            atRiskCount={r.atRiskIngredientsUsed.length}
+            explanation={r.scoreExplanation}
+            missingRequired={r.missingRequired}
             onPress={() => router.push(`/recipe/${r.slug}`)}
           />
         ))}
