@@ -1,29 +1,47 @@
 /**
- * Variant A — camera capture (renders ONLY when CAMERA_AVAILABLE = true, i.e. Phase D).
- * NEVER RUN ON A DEVICE. Implemented against the INSTALLED react-native-vision-camera
- * v5.2.5 Nitro API — the spec snippet targeted the pre-v5 API (photo={true},
- * camera.current.takePhoto()), which does not exist. Untested end to end.
+ * Variant A — camera capture + Mirage analysis. RENDERS ONLY WHEN CAMERA_AVAILABLE = true.
+ * SPIKE BRANCH (spike/d1-mirage) — UNVERIFIED; master and the demo path do not include this.
+ *
+ * Native path implemented against the INSTALLED react-native-vision-camera v5.2.5 Nitro API
+ * (the spec's snapshot takePhoto is v4 and does not exist). Mirage analysis: capture →
+ * analyzeCapturedImage (D.2) → on success, B.4 with detections JSON
+ * (needs CAMERA_AVAILABLE + all six gates pass); on failure, B.14 Error 2 with the
+ * always-works type-to-add fallback. 10 s auto-cancel → Error 2. The captured frame is
+ * the frozen background during analysis; Cancel → type instead is always available.
+ * MILLISECONDS NEVER GO TO THE USER.
  *
  * Reminder: the vision-camera config plugin was intentionally removed (Phase A.3 —
  * it crashes expo prebuild). Permissions must be added to the Android manifest and
- * iOS Info.plist MANUALLY if the Phase D spike passes — cameraPermissionText in
- * app.json is inert without the native config.
+ * iOS Info.plist MANUALLY if the Phase D spike passes.
  */
 import { useRef, useState, useEffect } from 'react';
-import { View, Linking } from 'react-native';
+import { View, Linking, Image, ActivityIndicator } from 'react-native';
 import { Text, FAB, IconButton, Button } from 'react-native-paper';
 import { useRouter, useIsFocused } from 'expo-router';
 import { Camera, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
 import { spacing } from '../../theme';
 import { ErrorState } from '../common/ErrorState';
+import { analyzeCapturedImage } from '../../lib/ai/captureAndAnalyze';
+import { initModel } from '../../lib/ai/mirageService';
+import { FOOD_ITEMS } from '../../lib/data/foodItems';
 
 export default function CameraVariant() {
   const router = useRouter();
   const device = useCameraDevice('back');
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission();
   const [torchOn, setTorchOn] = useState(false);
+  const [phase, setPhase] = useState<'viewfinder' | 'analyzing' | 'failed'>('viewfinder');
+  const [capturedUri, setCapturedUri] = useState<string | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFocused = useIsFocused();
   const photoOutput = usePhotoOutput();
+
+  useEffect(() => {
+    // Kick off engine init on mount so the first capture isn't a cold start surprise;
+    // failure here is fine — analyzeCapturedImage reports success=false and we show Error 2.
+    void initModel();
+    return () => { if (timeoutRef.current) clearTimeout(timeoutRef.current); };
+  }, []);
 
   useEffect(() => {
     if (!hasPermission && canRequestPermission) requestPermission();
@@ -51,15 +69,88 @@ export default function CameraVariant() {
     );
   }
 
+  const clearTimer = () => { if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; } };
+
+  /** B.4 payload: items Mirage+mapper could place on the seed; user edits/confirms everything. */
+  const detectionsParam = (items: Array<{ foodItemSlug: string; name: string; confidence: number }>, unmapped: string[]) => {
+    const rows = items.map((it) => {
+      const seed = FOOD_ITEMS.find((f) => f.slug === it.foodItemSlug);
+      const piece = seed?.unit === 'piece';
+      return {
+        slug: it.foodItemSlug,
+        name: it.name,
+        confidence: it.confidence,
+        storage: 'fridge' as const,
+        quantity: piece ? (it.foodItemSlug === 'eggs' ? 6 : 1) : 500,
+        unit: piece ? 'piece' : 'g',
+        suggestions: unmapped.length > 0 ? unmapped.slice(0, 3) : undefined,
+      };
+    });
+    return JSON.stringify(rows);
+  };
+
   const onCapture = async () => {
+    let filePath: string | null = null;
     try {
       const file = await photoOutput.capturePhotoToFile({ flashMode: torchOn ? 'on' : 'off' }, {});
-      router.push({ pathname: '/scan-results', params: { imageUri: `file://${file.filePath}` } });
+      filePath = file?.filePath ?? null;
+      if (!filePath) { router.replace('/manual-add'); return; }
     } catch {
       // Never crash the tab on a capture failure — offer the always-works path.
-      router.push('/manual-add');
+      router.replace('/manual-add');
+      return;
+    }
+    const uri = `file://${filePath}`;
+    setCapturedUri(uri);
+    setPhase('analyzing');
+    // Hard cap: 10 s inference budget — then Error 2, never a hung spinner.
+    clearTimer();
+    timeoutRef.current = setTimeout(() => setPhase('failed'), 10_000);
+
+    try {
+      const result = await analyzeCapturedImage(uri);
+      clearTimer();
+      if (__DEV__) console.log(`Mirage inference: ${result.inferenceTimeMs}ms (DEV ONLY — never user-facing)`);
+      if (result.success) {
+        router.replace({ pathname: '/scan-results', params: { imageUri: uri, detections: detectionsParam(result.items, result.unmappedLabels) } });
+      } else {
+        setPhase('failed');
+      }
+    } catch (err) {
+      console.warn('[scan] analyze failed', err);
+      clearTimer();
+      setPhase('failed');
     }
   };
+
+  if (phase === 'analyzing' && capturedUri) {
+    // Frozen captured frame — never the live feed. Copy is fixed; no timing claims.
+    return (
+      <View style={{ flex: 1, backgroundColor: '#000' }}>
+        <Image source={{ uri: capturedUri }} style={{ position: 'absolute', inset: 0 }} resizeMode="cover" accessibilityLabel="Your captured photo" />
+        <View style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md }}>
+          <ActivityIndicator size="large" color="#FFFFFF" />
+          <Text variant="bodyLarge" style={{ color: '#fff', textAlign: 'center' }}>Looking at your food…</Text>
+          <Text variant="bodySmall" style={{ color: '#E8E8E0', textAlign: 'center' }}>This may take a few seconds.</Text>
+          <Button mode="text" textColor="#FFFFFF" onPress={() => { clearTimer(); router.replace('/manual-add'); }}>
+            Cancel → type instead
+          </Button>
+        </View>
+      </View>
+    );
+  }
+
+  if (phase === 'failed') {
+    // B.14 Error 2 — honest failure, always-works fallback. No Mirage mention in copy.
+    return (
+      <ErrorState
+        icon="🧺"
+        title="Couldn’t identify items"
+        body="RasOi couldn’t make out what’s in the photo. Typing what you have always works."
+        primaryAction={{ label: 'Type items instead →', onPress: () => router.replace('/manual-add') }}
+      />
+    );
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>

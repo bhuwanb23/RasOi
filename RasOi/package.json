@@ -40,7 +40,8 @@
     "react-native-vision-camera": "^5.2.5",
     "react-native-web": "~0.21.4",
     "react-native-worklets": "0.13.0",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.0",
+    "cactus-react-native": "^1.13.1"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
@@ -57,7 +58,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "verify:phase-c": "npx ts-node --compiler-options '{\"module\":\"CommonJS\",\"target\":\"ES2020\",\"esModuleInterop\":true,\"strict\":false}' scripts/verify-phase-c.ts"
+    "verify:phase-c": "npx ts-node --compiler-options '{\"module\":\"CommonJS\",\"target\":\"ES2020\",\"esModuleInterop\":true,\"strict\":false}' scripts/verify-phase-c.ts",
+    "verify:phase-d": "npx ts-node --compiler-options '{\"module\":\"CommonJS\",\"target\":\"ES2020\",\"esModuleInterop\":true,\"strict\":false}' scripts/spike-d-check.ts"
   },
   "private": true
 }

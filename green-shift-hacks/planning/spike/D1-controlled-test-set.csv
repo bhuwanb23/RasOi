@@ -14,9 +14,9 @@ id,category,condition,item_as_shot,expected_seed_slug
 5,vegetable,white_bg,Curry leaves (sprigs),curry-leaves
 6,vegetable,white_bg,Green chilli,green-chilli
 7,vegetable,white_bg,Brinjal (eggplant),brinjal
-8,vegetable,white_bg,Ladies finger (okra),ladies-finger
+8,vegetable,white_bg,Ladies finger (okra),okra
 9,vegetable,white_bg,Carrot,carrot
-10,vegetable,white_bg,Beans,beans
+10,vegetable,white_bg,Beans,french-beans
 11,vegetable,kitchen_counter,Tomato,tomato
 12,vegetable,kitchen_counter,Onion,onion
 13,vegetable,kitchen_counter,Potato,potato
@@ -24,9 +24,9 @@ id,category,condition,item_as_shot,expected_seed_slug
 15,vegetable,kitchen_counter,Curry leaves (sprigs),curry-leaves
 16,vegetable,kitchen_counter,Green chilli,green-chilli
 17,vegetable,kitchen_counter,Brinjal (eggplant),brinjal
-18,vegetable,kitchen_counter,Ladies finger (okra),ladies-finger
+18,vegetable,kitchen_counter,Ladies finger (okra),okra
 19,vegetable,kitchen_counter,Carrot,carrot
-20,vegetable,kitchen_counter,Beans,beans
+20,vegetable,kitchen_counter,Beans,french-beans
 21,fruit,white_bg,Banana,banana
 22,fruit,white_bg,Mango,mango
 23,fruit,white_bg,Lemon,lemon
@@ -51,19 +51,19 @@ id,category,condition,item_as_shot,expected_seed_slug
 42,staple,kitchen_counter,Paneer packet,paneer
 43,cooked,serving_vessel_wide,Cooked rice,cooked-rice
 44,cooked,serving_vessel_wide,Sambar,sambar
-45,cooked,serving_vessel_wide,Coriander chutney,coriander-chutney
-46,cooked,serving_vessel_wide,Poriyal,vegetable-poriyal
+45,cooked,serving_vessel_wide,Coriander chutney,chutney
+46,cooked,serving_vessel_wide,Poriyal,poriyal
 47,cooked,serving_vessel_wide,Chapati,chapati-leftover
 48,cooked,serving_vessel_overhead,Cooked rice,cooked-rice
 49,cooked,serving_vessel_overhead,Sambar,sambar
-50,cooked,serving_vessel_overhead,Coriander chutney,coriander-chutney
-51,cooked,serving_vessel_overhead,Poriyal,vegetable-poriyal
+50,cooked,serving_vessel_overhead,Coriander chutney,chutney
+51,cooked,serving_vessel_overhead,Poriyal,poriyal
 52,cooked,serving_vessel_overhead,Chapati,chapati-leftover
-53,multi_item,counter_2to3,Two items (e.g., tomato + onion),multi
-54,multi_item,counter_2to3,Two items (e.g., milk packet + eggs),multi
-55,multi_item,counter_2to3,Three items (e.g., potato + beans + carrot),multi
-56,multi_item,counter_2to3,Three items (e.g., coriander + green chilli + coconut),multi
-57,open_fridge_shelf,fridge_3to5,Open fridge shelf (3–5 items, as stored),multi
-58,open_fridge_shelf,fridge_3to5,Open fridge shelf (3–5 items, as stored),multi
-59,open_fridge_shelf,fridge_3to5,Open fridge shelf (3–5 items, as stored),multi
-60,open_fridge_shelf,fridge_3to5,Open fridge shelf (3–5 items, as stored),multi
+53,multi_item,counter_2to3,Two items (e.g. tomato + onion),multi
+54,multi_item,counter_2to3,Two items (e.g. milk packet + eggs),multi
+55,multi_item,counter_2to3,Three items (e.g. potato + beans + carrot),multi
+56,multi_item,counter_2to3,Three items (e.g. coriander + green chilli + coconut),multi
+57,open_fridge_shelf,fridge_3to5,"Open fridge shelf (3-5 items, as stored)",multi
+58,open_fridge_shelf,fridge_3to5,"Open fridge shelf (3-5 items, as stored)",multi
+59,open_fridge_shelf,fridge_3to5,"Open fridge shelf (3-5 items, as stored)",multi
+60,open_fridge_shelf,fridge_3to5,"Open fridge shelf (3-5 items, as stored)",multi

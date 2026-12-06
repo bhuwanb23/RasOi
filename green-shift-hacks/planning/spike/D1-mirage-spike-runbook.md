@@ -28,12 +28,21 @@
 ## What the controlled test set is
 `D1-controlled-test-set.csv` in this folder: 60 numbered images (2 conditions × categories). Shoot it BEFORE the spike (same phone, same camera app, ambient kitchen light, single items, as-purchased conditions). Print the CSV; score on it during the 4 h window.
 
+## What is ALREADY DONE (6 Dec 2026, branch spike/d1-mirage, commit 1956db5)
+- cactus-react-native@1.13.1 + react-native-nitro-modules@0.37.2 installed (--legacy-peer-deps; cactus wants nitro ^0.33.9 vs vision-camera >=0.37.2 — runtime compat UNKNOWN).
+- **RN registry cannot serve Mirage** (HF repo ships only mirage.cact; SDK requires weights/*-int4.zip AND *-int8.zip siblings). **Local-path init works by design** (`new CactusLM({ model: 'file:///abs/mirage.cact' })`; download() no-ops; init() → native cactus.init(path)) — implemented.
+- `mirage.cact` size verified via HEAD: **21,611,043 B ≈ 20.6 MiB** (vendor 22 MB plausible, now measured-ish: file size, not RAM).
+- Files written & committed: mirageService.ts / mirageParse.ts / foodMapper.ts / captureAndAnalyze.ts; CameraVariant wired with analyzing/failed phases; `npm run verify:phase-d` ALL GREEN (pure logic).
+- `expo prebuild --platform android --no-install` exit 0 on the branch. APK build/device RUN NEVER HAPPENED — gates 1–6 all undecided.
+- Harm found & fixed during dev: fuzzy matcher mapped 'leaf' → 'curry leaves' (false item); direction reversed-rejected; generic labels now unmappable. IN-HOUSE 4 DEC QC OBSERVATIONS REMAIN THE BIGGEST QUALITY RISK (128×128 SDK resize).
+- Sideload model on the demo phone: download mirage.cact once via `downloadMirageModel()` (__DEV__ helper, HF URL) OR pre-stage at documentDirectory/mirage/mirage.cact. Demo/APK does NOT bundle it.
+
 ## Hourly plan (hard boundaries)
 - **08:00–08:45 — SDK reality check.** Read the actual `cactus-react-native` docs/README at the installed version (npm view cactus-react-native versions; repo README; example app). Answer in writing: (a) can the package load Mirage (`.cact` weights / HF Cactus-Compute repo), and HOW? (b) what is the real init/signature for image inference? (c) does it need NPU ("Pro"), and does our phone have one supported by the SDK? If the answer to (a) is **no**: stop; gate 3 fails; jump to "Cut decision" below. Do not burn the window trying to force it.
 - **08:45–09:30 — Install + build.** In the throwaway spike branch (NOT master; `spike/d1-mirage` off latest master `5df4046`): `npx expo install cactus-react-native react-native-nitro-modules` → `npx expo prebuild` → `eas build --profile development --platform android` (internal APK to the demo phone). **Gate 1** (install & build succeeds) is decided here — if prebuild or EAS fails twice, cut.
 - **09:30–10:00 — initModel() on the phone.** `initModel()` (or the real API from 08:45) resolves; record wall-clock cold start, free memory before/after, OS kills/OOM (logcat). **Gate 2.**
 - **10:00–10:30 — One image end-to-end.** Run Mirage on 3 sample photos. **Gate 3** (≥1 image returns a structured response without crash).
-- **10:30–11:15 — Controlled set, 60 images.** Run each; log label, confidence, latency in the CSV; time every image; score top-1 per the rubric. **Gates 4 (≥48/60 top-1 incl. multi-item ≥50% rule) and 5 (<5 s each; 10 timed samples) decided here.**
+- **10:30–11:15 — Controlled set, 60 images.** Run each; log RAW labels, confidence, latency in a CSV `D1-label-log.csv` (columns: `id,raw_labels,assigned_slug,notes`) — this log is the source of the D.3 mapper dictionary; never hand-write mappings for labels Mirage never emitted. Time every image; score top-1 per the rubric. **Gates 4 (≥48/60 top-1 incl. multi-item ≥50% rule) and 5 (<5 s each; 10 timed samples) decided here.**
 - **11:15–11:45 — Thermal/stability.** 5 consecutive inferences; record battery temp delta & any throttle/warning; run `verify:phase-c` on master remains green (spike branch untouched).
 - **11:45–12:00 — Decision (hard stop at 12:00).** Fill the gate table below. If any gate failed ⇒ cut Tier 2, delete the spike branch, keep camera tab as B.6, update decision-log + Tier-1 docs only. If all passed ⇒ schedule the Phase D.2+ integration work (NOT started by this runbook), update Tier-2 plan.
 
