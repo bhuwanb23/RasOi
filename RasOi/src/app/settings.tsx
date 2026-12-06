@@ -11,9 +11,10 @@
  */
 import { useState } from 'react';
 import { ScrollView, View, Pressable } from 'react-native';
-import { Text, Appbar, List, Switch, Divider, Portal, Modal, Snackbar, SegmentedButtons } from 'react-native-paper';
+import { Text, Appbar, List, Switch, Divider, Portal, Modal, SegmentedButtons } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../stores/appStore';
+import { refreshNotificationSchedules } from '../lib/engines/notificationScheduler';
 import { palette, spacing } from '../theme';
 import { LABEL_OFFLINE_OK } from '../lib/utils/constants';
 import type { StorageClass } from '../types/food';
@@ -28,10 +29,11 @@ export default function SettingsScreen() {
     sundayClearOut, setSundayClearOut,
     defaultStorage, setDefaultStorage,
     defaultReduceDays, setDefaultReduceDays,
-    dailyAlertTime,
+    dailyAlertTime, setDailyAlertTime,
   } = useAppStore();
+  const reschedule = () => { refreshNotificationSchedules().catch((err) => console.warn('[settings] notification reschedule failed', err)); };
   const [storagePickerOpen, setStoragePickerOpen] = useState(false);
-  const [snack, setSnack] = useState<string | null>(null);
+  const [timePickerOpen, setTimePickerOpen] = useState(false);
 
   const storageLabel = defaultStorage.charAt(0).toUpperCase() + defaultStorage.slice(1);
 
@@ -51,9 +53,9 @@ export default function SettingsScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
         {/* NOTIFICATIONS */}
         <List.Subheader style={{ textTransform: 'uppercase', color: MUT }}>Notifications</List.Subheader>
-        <List.Item title="Expiry reminders" description="One check a day, only when something is due" right={() => <Switch value={notificationsEnabled} onValueChange={setNotificationsEnabled} color="#2E7D32" />} />
-        <List.Item title="Remind me at" description={dailyAlertTime} descriptionStyle={{ color: '#2E7D32' }} right={() => <Text style={{ color: MUT }}>▼</Text>} onPress={() => setSnack('Time picker wires in Phase C — stored as 08:00 for now')} accessibilityRole="button" />
-        <List.Item title="Weekly summary" description="Sunday 10:00 clear-out prompt" right={() => <Switch value={sundayClearOut} onValueChange={setSundayClearOut} color="#2E7D32" />} />
+        <List.Item title="Expiry reminders" description="One check a day, only when something is due" right={() => <Switch value={notificationsEnabled} onValueChange={(v) => { setNotificationsEnabled(v); reschedule(); }} color="#2E7D32" />} />
+        <List.Item title="Remind me at" description={dailyAlertTime} descriptionStyle={{ color: '#2E7D32' }} right={() => <Text style={{ color: MUT }}>▼</Text>} onPress={() => setTimePickerOpen(true)} accessibilityRole="button" />
+        <List.Item title="Weekly summary" description="Sunday 10:00 clear-out prompt" right={() => <Switch value={sundayClearOut} onValueChange={(v) => { setSundayClearOut(v); reschedule(); }} color="#2E7D32" />} />
 
         <Divider style={{ marginVertical: spacing.xs }} />
 
@@ -103,6 +105,11 @@ export default function SettingsScreen() {
             None in this build. A Mirage (Cactus Compute) on-device test was run 4 Dec 2026 and rejected: the OCR failed on a synthetic label and produce was unidentified; the model has no Indic support. There is no on-device scanner here, and the demo does not depend on one.
           </Text>
 
+          <Text variant="labelLarge" style={SECTION_LABEL}>Recipe scoring</Text>
+          <Text variant="bodyMedium" style={{ color: '#1A1A1A' }}>
+            Recipes are ranked by a hand-tuned urgency-weighted heuristic. Weights: +10 (due today/overdue), +5 (≤ 2 days), +2 (≤ 4 days), +0.5 (safe), +3 per matched ingredient, −8 per missing required ingredient, −15 for the 5 most recently cooked. Plausible behavior, not empirically validated — a prototype heuristic, not a tested ranking algorithm.
+          </Text>
+
           <Text variant="labelLarge" style={SECTION_LABEL}>Recipe generation</Text>
           <Text variant="bodyMedium" style={{ color: '#1A1A1A' }}>
             Optional extra (A.9): Gemini Flash by Google. Recipes it generates are AI-generated. Not verified by a chef. Use your judgment. The app never depends on it — the 30 curated recipes always work offline.
@@ -134,6 +141,18 @@ export default function SettingsScreen() {
         <List.Item title="License" description="MIT · value-holder interim: RasOi contributors" />
       </ScrollView>
 
+      {/* TIME PICKER — preset hours only; no free-text time entry (validation-free, honest) */}
+      <Portal>
+        <Modal visible={timePickerOpen} onDismiss={() => setTimePickerOpen(false)} contentContainerStyle={{ margin: spacing.md, backgroundColor: '#FAFAF5', borderRadius: 16, padding: spacing.lg }}>
+          <Text variant="titleMedium" style={{ color: '#1A1A1A', marginBottom: spacing.sm }}>Remind me at…</Text>
+          {['06:00', '08:00', '10:00', '19:00'].map((t) => (
+            <Pressable key={t} onPress={() => { setDailyAlertTime(t); setTimePickerOpen(false); reschedule(); }} accessibilityRole="radio" accessibilityState={{ selected: dailyAlertTime === t }} style={{ paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: '#F0F0EA' }}>
+              <Text variant="bodyLarge" style={{ color: dailyAlertTime === t ? '#2E7D32' : '#1A1A1A' }}>{dailyAlertTime === t ? '● ' : '○ '}{t}</Text>
+            </Pressable>
+          ))}
+        </Modal>
+      </Portal>
+
       {/* STORAGE PICKER */}
       <Portal>
         <Modal visible={storagePickerOpen} onDismiss={() => setStoragePickerOpen(false)} contentContainerStyle={{ margin: spacing.md, backgroundColor: '#FAFAF5', borderRadius: 16, padding: spacing.lg }}>
@@ -144,7 +163,6 @@ export default function SettingsScreen() {
         </Modal>
       </Portal>
 
-      <Snackbar visible={snack !== null} onDismiss={() => setSnack(null)} duration={3000}>{snack ?? ''}</Snackbar>
     </View>
   );
 }

@@ -13,6 +13,7 @@ import {
 } from '../lib/database/queries';
 import { useImpactStore } from './impactStore';
 import { useRecipeStore } from './recipeStore';
+import { refreshNotificationSchedules } from '../lib/engines/notificationScheduler';
 import type { OutcomeKind } from '../types/inventory';
 import { todayISO, addDays } from '../lib/utils/dateHelpers';
 
@@ -49,9 +50,11 @@ function derive(items: InventoryRow[]): { today: InventoryRow[]; week: Inventory
 }
 
 
-/** C.5 Step 3 — refresh caches after any inventory write. Recipe rescoring failure must not break inventory ops. */
+/** C.5 Step 3 + C.7 — refresh caches after any inventory write. Recipe rescoring failure must not break inventory ops. */
 function refreshAfterInventoryWrite(): void {
   try { useRecipeStore.getState().calculateSuggestions(); } catch (err) { console.warn('[inventory] calculateSuggestions failed after write', err); }
+  // C.7 — alert set may be stale now (item added/removed/logged). Fire-and-forget; never blocks the write path.
+  refreshNotificationSchedules().catch((err) => console.warn('[inventory] notification reschedule failed', err));
 }
 
 export const useInventoryStore = create<InventoryState>((set, get) => ({
@@ -98,7 +101,8 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
     const result = logOutcomeQuery(dbRef, id, outcome, recipeId);   // idempotent inside
     if (!result.alreadyLogged) {
       get().loadFromDB();
-      useImpactStore.getState().loadAllStats();                     // recalc all stickiness: week/allTime/weeks/streak
+      useImpactStore.getState().loadAllStats();                     // recalc this/allTime/weeks + rolling 7-day activity
+      refreshNotificationSchedules().catch((err) => console.warn('[inventory] notification reschedule failed', err));
     }
     return result;
   },
@@ -109,6 +113,7 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
     if (ok) {
       get().loadFromDB();
       useImpactStore.getState().loadAllStats();
+      refreshNotificationSchedules().catch((err) => console.warn('[inventory] notification reschedule failed', err));
     }
     return ok;
   },

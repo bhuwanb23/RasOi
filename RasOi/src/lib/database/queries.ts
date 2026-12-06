@@ -17,6 +17,7 @@ export interface InventoryRow {
   added_date: string; estimated_expiry: string | null; status: string;
   user_reduce_days: number;   // C.1: user caution subtraction (0 = none)
   tip_applied: number;        // 0/1: user ticked "Applied tip" at add time
+  muted_until: string | null; // C.4: reminder snooze ("still have"); C.7 reads it to skip notifications
 }
 
 export function listFoodItems(db: SQLiteDatabase): Array<{ id: number; slug: string; name: string; unit: string }> {
@@ -212,7 +213,7 @@ export function getExpiringSoon(db: SQLiteDatabase, maxDays = 7): InventoryItemW
 export function listInventory(db: SQLiteDatabase): InventoryRow[] {
   return db.getAllSync<InventoryRow>(
     `SELECT i.id, i.food_item_id, f.slug AS food_item_slug, i.name, i.quantity_g, i.storage_method,
-            i.added_date, i.estimated_expiry, i.status, i.user_reduce_days, i.tip_applied
+            i.added_date, i.estimated_expiry, i.status, i.user_reduce_days, i.tip_applied, i.muted_until
        FROM inventory i LEFT JOIN food_items f ON f.id = i.food_item_id
       WHERE i.status = 'active'
       ORDER BY i.estimated_expiry IS NULL, i.estimated_expiry ASC`
@@ -372,6 +373,22 @@ export function listOutcomeRecords(db: SQLiteDatabase): OutcomeRecord[] {
     co2eScenarioKg: r.co2eScenarioKg,
     hadCo2eFactor: r.hadFactor === 1,
   }));
+}
+
+/**
+ * C.9 — distinct calendar dates in the last `days` where ANY activity happened:
+ * at least one outcome logged (any type) or at least one inventory item added.
+ * Rolling window only — there is no all-time streak anywhere in this app.
+ */
+export function listRecentActiveDates(db: SQLiteDatabase, days = 7): string[] {
+  const cutoff = addDays(todayISO(), -(days - 1));
+  const rows = db.getAllSync<{ d: string }>(
+    `SELECT DISTINCT date(outcome_date) AS d FROM outcomes WHERE outcome_date >= ?
+     UNION
+     SELECT DISTINCT date(added_date) AS d FROM inventory WHERE added_date >= ?`,
+    [cutoff, cutoff]
+  );
+  return rows.map((r) => r.d);
 }
 
 // ── C.2 recipe scoring support ──────────────────────────────────────────────────

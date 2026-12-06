@@ -15,3 +15,11 @@ export const humanDaysLeft = (daysLeft: number): string =>
   : daysLeft === 0 ? 'today (est.)'
   : daysLeft === 1 ? '1 day (est.)'
   : `${daysLeft} days (est.)`;
+
+/** ISO Monday (YYYY-MM-DD) of the week containing `isoDate` (UTC math — date-only strings). */
+export const isoWeekStart = (isoDate: string): string => {
+  const d = new Date(isoDate + 'T00:00:00.000Z');
+  const day = (d.getUTCDay() + 6) % 7; // Monday = 0
+  d.setUTCDate(d.getUTCDate() - day);
+  return d.toISOString().slice(0, 10);
+};

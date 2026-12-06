@@ -15,6 +15,9 @@
  * v5 (6 Dec, C.4): outcomes.outcome CHECK extended with 'still_have' (reinstated by the
  *   C.3/C.4 specs — snooze IS an outcome row, zero kg/₹/CO₂e, status stays 'active');
  *   inventory.muted_until TEXT NULL (delays the next reminder for that item by +2 days).
+ * C.8 note (6 Dec): weekly_summary DEMOTED to an optional cache — canonical weekly
+ *   roll-up is computed from outcomes in TS (weeklySummaryGenerator.ts). Table kept
+ *   to avoid a destructive DDL change; nothing reads or writes it.
  * PRAGMA user_version drives migrations (spec); meta keeps seed audit.
  */
 export const USER_VERSION = 5; // v1 = 4 Dec, v2 = 6 Dec (A.6) — both dev-only; dropped by migration
@@ -85,7 +88,7 @@ CREATE TABLE IF NOT EXISTS recipe_history (
   was_app_suggested INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS weekly_summary (
+CREATE TABLE IF NOT EXISTS weekly_summary (  -- C.8: DEMOTED 6 Dec — optional cache only; the outcomes table is canonical. Empty in all builds to date; not read or written by any app code path.
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   week_start TEXT NOT NULL UNIQUE,   -- ISO Monday
   total_items_tracked INTEGER NOT NULL DEFAULT 0,

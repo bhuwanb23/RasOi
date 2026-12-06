@@ -73,15 +73,15 @@ export default function ImpactScreen() {
           {weeks.length === 0 ? (
             <Text variant="bodyMedium" style={{ color: MUT, padding: spacing.md }}>No logged outcomes yet — your weekly tally appears here after your first ✅ / 🧊 / 🗑️.</Text>
           ) : weeks.map((w, i) => (
-            <View key={w.weekOf}>
+            <View key={w.weekStart}>
               {i > 0 ? <Divider /> : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', padding: spacing.md }}>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text variant="titleSmall" style={{ color: '#1A1A1A' }}>Week of {w.weekOf}</Text>
-                  <Text variant="bodyMedium" style={{ color: '#1A1A1A' }}>✅ Used: {w.used - w.frozen}   🧊 Frozen: {w.frozen}</Text>
+                  <Text variant="titleSmall" style={{ color: '#1A1A1A' }}>Week of {w.weekStart}</Text>
+                  <Text variant="bodyMedium" style={{ color: '#1A1A1A' }}>✅ Used: {w.used}   🧊 Frozen: {w.frozen}   📦 Still have: {w.stillHave}</Text>
                   <Text variant="bodyMedium" style={{ color: '#616161' }}>🗑️ Tossed: {w.tossed}</Text>
                 </View>
-                <Button mode="text" textColor="#2E7D32" compact onPress={() => router.push('/weekly-summary')} accessibilityLabel={`Week of ${w.weekOf} details`}>→</Button>
+                <Button mode="text" textColor="#2E7D32" compact onPress={() => router.push('/weekly-summary')} accessibilityLabel={`Week of ${w.weekStart} details`}>→</Button>
               </View>
             </View>
           ))}

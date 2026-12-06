@@ -10,7 +10,9 @@ import { ErrorFallback } from '../components/common/ErrorFallback';
 import { migrateAndSeed } from '../lib/database/migrations';
 import { registerInventoryDb, useInventoryStore } from '../stores/inventoryStore';
 import { registerRecipeDb, registerInventoryRefresh } from '../stores/recipeStore';
-import { registerImpactDb } from '../stores/impactStore';
+import { registerImpactDb, useImpactStore } from '../stores/impactStore';
+import { useRecipeStore } from '../stores/recipeStore';
+import { registerNotificationDb, registerNotificationTask, refreshNotificationSchedules, cleanupMutes } from '../lib/engines/notificationScheduler';
 
 /** Single entry point: migrate/seed succeeded → hand the same db to the UI-cache stores. */
 async function initAndRegister(db: Parameters<typeof migrateAndSeed>[0]): Promise<void> {
@@ -19,6 +21,19 @@ async function initAndRegister(db: Parameters<typeof migrateAndSeed>[0]): Promis
   registerRecipeDb(db);
   registerImpactDb(db);
   registerInventoryRefresh(() => useInventoryStore.getState().loadFromDB());   // post-cook cache refresh (no store import cycle)
+  registerNotificationDb(db);                                                  // C.7 — scheduler reads the same DB
+  // Warm the caches + schedule alerts (spec startup Steps 5–7). Fire-and-forget: app works regardless.
+  try {
+    useInventoryStore.getState().loadFromDB();
+    useRecipeStore.getState().loadHistory();
+    useRecipeStore.getState().calculateSuggestions();
+    useImpactStore.getState().loadAllStats();
+    void registerNotificationTask();
+    void refreshNotificationSchedules();
+    cleanupMutes();
+  } catch (err) {
+    console.warn('[startup] post-register warm-up failed (app continues)', err);
+  }
 }
 
 /** B.14 — uncaught render/DB failure: a real screen with a working alternative, never a white screen. */

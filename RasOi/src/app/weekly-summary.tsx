@@ -1,27 +1,22 @@
 /**
- * B.11 — Weekly Summary (P1). Your week at a glance.
- * SHELL DATA — Phase C wires weekly_summary. "Active days" is a rolling 7-day
- * count, NOT a streak: there is no streak to break, no badges, no loss aversion.
- * "Rest days are fine." is non-negotiable copy. Tossed is grey, never red.
+ * B.11 — Weekly Summary (P1). Your week at a glance. LIVE (C.8 + C.9):
+ * impactStore.weeks[0] (current ISO week, outcome-derived) + streakResult (rolling
+ * 7-day activity count — NOT a streak: there is no streak to break, no badges,
+ * no loss aversion). "Rest days are fine." is non-negotiable copy.
+ * CO₂e shows ~0 – high only (low bound is always 0.0 — 0% displacement).
+ * Tossed is grey, never red. Empty state renders when nothing is logged yet.
  */
+import { useEffect } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Text, Appbar, Button } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { palette, spacing } from '../theme';
 import { EmptyState } from '../components/common/EmptyState';
+import { useImpactStore } from '../stores/impactStore';
+import { isoWeekStart, addDays, todayISO } from '../lib/utils/dateHelpers';
 
-// ═══════════════════════════════════════════════
-// SHELL DATA — Replace with weekly_summary in Phase C
-// ═══════════════════════════════════════════════
-const SHELL_WEEK = {
-  title: 'Week of Nov 30 – Dec 6',
-  tracked: 7, used: 4, frozen: 1, stillHave: 1, tossed: 1,
-  foodCooked: 180, co2eMin: 0.3, co2eMax: 0.8,
-  activeDays: 5,
-};
-// ═══════════════════════════════════════════════
-// SHELL DATA END
-// ═══════════════════════════════════════════════
+const fmtDay = (iso: string) => new Date(iso + 'T00:00:00.000Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const fmtCo2e = (v: number) => (v > 0 && v < 1 ? v.toFixed(2) : v.toFixed(1));
 
 const MUT = '#6B6B60';
 const CARD = { backgroundColor: palette.surface, borderRadius: 16, borderWidth: 1, borderColor: '#E2E2D8', padding: spacing.md } as const;
@@ -29,7 +24,13 @@ const ROW_COLOR = { used: '#2E7D32', frozen: '#1D6FA5', still: '#B26A00', tossed
 
 export default function WeeklySummaryScreen() {
   const router = useRouter();
-  const w = SHELL_WEEK;
+  const weeks = useImpactStore((st) => st.weeks);
+  const streak = useImpactStore((st) => st.streakResult);
+  useEffect(() => { useImpactStore.getState().loadAllStats(); }, []);
+
+  const currentWeekStart = isoWeekStart(todayISO());
+  const week = weeks.find((w) => w.weekStart === currentWeekStart);
+  const w = week ?? null;
 
   return (
     <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
@@ -39,9 +40,9 @@ export default function WeeklySummaryScreen() {
       </Appbar.Header>
 
       <ScrollView contentContainerStyle={{ padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl }}>
-        <Text variant="titleMedium" style={{ color: '#1A1A1A' }}>{w.title}</Text>
+        <Text variant="titleMedium" style={{ color: '#1A1A1A' }}>{w ? `Week of ${fmtDay(w.weekStart)} – ${fmtDay(w.weekEnd)}` : `Week of ${fmtDay(currentWeekStart)} – ${fmtDay(addDays(currentWeekStart, 6))}`}</Text>
 
-        {w.tracked === 0 ? (
+        {!w || w.itemsTracked === 0 ? (
           <EmptyState icon="🗓️" title="Nothing logged yet" body="This week is a blank page. Add items as you shop and cook — even one is a start." actionLabel="Add Items →" onAction={() => router.push('/manual-add')} />
         ) : (
           <>
@@ -49,7 +50,7 @@ export default function WeeklySummaryScreen() {
         <View style={[CARD, { gap: spacing.xs }]}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>Items tracked</Text>
-            <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>{w.tracked}</Text>
+            <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>{w.itemsTracked}</Text>
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text variant="bodyLarge" style={{ color: ROW_COLOR.used }}>✅ Used</Text>
@@ -72,20 +73,20 @@ export default function WeeklySummaryScreen() {
         <View style={[CARD, { gap: spacing.xs }]}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>Food cooked</Text>
-            <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>~₹{w.foodCooked} (est.)</Text>
+            <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>~₹{Math.round(w.foodCookedRupees)} (est.)</Text>
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>CO₂e range</Text>
-            <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>~{w.co2eMin}–{w.co2eMax} kg (est.)</Text>
+            <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>~0.0 – {fmtCo2e(w.co2eHigh)} kg (est.)</Text>
           </View>
         </View>
 
         {/* ACTIVITY — rolling 7-day count, not a streak */}
         <View style={[CARD, { gap: spacing.xs }]}>
           <Text variant="labelLarge" style={{ textTransform: 'uppercase', color: MUT }}>Activity</Text>
-          <Text variant="titleMedium" style={{ color: '#1A1A1A' }}>🔥 Active days: {w.activeDays} of 7</Text>
-          <Text variant="bodyMedium" style={{ color: MUT }}>You added or logged on {w.activeDays} of the last 7 days.</Text>
-          <Text variant="bodyMedium" style={{ color: MUT }}>Rest days are fine.</Text>
+          <Text variant="titleMedium" style={{ color: '#1A1A1A' }}>🔥 {streak?.label ?? 'Active days: – of 7'}</Text>
+          <Text variant="bodyMedium" style={{ color: MUT }}>You added or logged on {streak?.activeDays ?? 0} of the last 7 days.</Text>
+          <Text variant="bodyMedium" style={{ color: MUT }}>{streak?.restMessage ?? 'Rest days are fine.'}</Text>
         </View>
 
           </>
