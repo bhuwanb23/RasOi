@@ -1,18 +1,32 @@
-import { View } from 'react-native';
-import { Text, Button } from 'react-native-paper';
+/**
+ * B.3 — Scan tab. Demo-safe by default.
+ * CAMERA_AVAILABLE flips to true ONLY in Phase D, after the on-device spike passes —
+ * never without testing on the actual demo phone. Until then this tab IS the
+ * Type-to-Add screen (Variant B): a fully working screen, no broken tab, no error state.
+ */
+import ManualAddScreen from '../manual-add';
+import { ErrorState } from '../../components/common/ErrorState';
 import { useRouter } from 'expo-router';
-import { CameraView } from '../../components/scan/CameraView';
-import { spacing, palette } from '../../theme';
+
+const CAMERA_AVAILABLE = false; // Phase D decision — do not flip casually
 
 export default function ScanScreen() {
   const router = useRouter();
-  return (
-    <View style={{ flex: 1, backgroundColor: palette.surface, padding: spacing.lg, justifyContent: 'center', gap: spacing.lg }}>
-      <CameraView />
-      <View style={{ gap: spacing.sm }}>
-        <Button mode="contained" icon="keyboard" onPress={() => router.push('/manual-add')}>Type what you have</Button>
-        <Text variant="bodySmall" style={{ textAlign: 'center', color: palette.onSurfaceVariant }}>Typing takes 3 seconds and always works. Camera capture ships only if our on-device test passes.</Text>
-      </View>
-    </View>
-  );
+  if (!CAMERA_AVAILABLE) return <ManualAddScreen />;
+
+  // Variant A (camera). Lazy-required so the demo build never evaluates
+  // vision-camera modules until the Phase D spike proves them on-device.
+  try {
+    const CameraVariant = require('../../components/scan/CameraVariant').default;
+    return <CameraVariant />;
+  } catch {
+    return (
+      <ErrorState
+        icon="📷"
+        title="Camera unavailable"
+        body="The camera could not start on this device. Typing always works instead."
+        primaryAction={{ label: 'Type items instead →', onPress: () => router.replace('/manual-add') }}
+      />
+    );
+  }
 }

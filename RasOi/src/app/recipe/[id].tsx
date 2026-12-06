@@ -1,50 +1,134 @@
+/**
+ * B.8 — Recipe Detail. Full recipe, clear provenance, pantry-match section first.
+ * Recipe content comes from the curated seed (real data). The pantry overlay
+ * (urgency/daysLeft/qty needed) is SHELL DATA — Phase C replaces it with the
+ * inventory query. Hides sections with nothing to show; additive framing only.
+ */
+import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { Text, Divider, Chip, Button, Surface } from 'react-native-paper';
+import { Text, Appbar, Chip, Button, Snackbar } from 'react-native-paper';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { RECIPES } from '../../lib/data/recipes';
-import { useInventory } from '../../hooks/useInventory';
-import { IngredientChip } from '../../components/recipe/IngredientChip';
-import { EmptyState } from '../../components/common/EmptyState';
 import { palette, spacing, radius } from '../../theme';
-import { daysBetween, todayISO } from '../../lib/utils/dateHelpers';
+import { EmptyState } from '../../components/common/EmptyState';
+
+// ═══════════════════════════════════════════════
+// SHELL DATA — Replace with the inventory query in Phase C
+// ═══════════════════════════════════════════════
+interface PantryMatch { name: string; qty: string; daysLeft: number; urgency: 'critical' | 'warning' }
+const SHELL_PANTRY_MATCHES: Record<string, { difficulty: string; matches: PantryMatch[] }> = {
+  'coriander-chutney': {
+    difficulty: 'Easy',
+    matches: [
+      { name: 'Coriander', qty: '~100g', daysLeft: 0, urgency: 'critical' },
+      { name: 'Coconut',   qty: '~50g',  daysLeft: 3, urgency: 'warning' },
+    ],
+  },
+  'tomato-rasam': {
+    difficulty: 'Easy',
+    matches: [{ name: 'Tomato', qty: '~150g', daysLeft: 2, urgency: 'warning' }],
+  },
+  'curd-rice': {
+    difficulty: 'Easy',
+    matches: [
+      { name: 'Cooked rice', qty: '~200g', daysLeft: 0, urgency: 'critical' },
+      { name: 'Curd',        qty: '~150g', daysLeft: 0, urgency: 'critical' },
+    ],
+  },
+};
+// ═══════════════════════════════════════════════
+// SHELL DATA END
+// ═══════════════════════════════════════════════
+
+const MUT = '#6B6B60';
+const URGENCY_STYLE = { critical: { dot: '#F44336', text: '#C62828', label: 'use today (est.)' }, warning: { dot: '#FF9800', text: '#B26A00', label: null as string | null } };
 
 export default function RecipeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const recipe = RECIPES.find((r) => r.slug === id);
-  const { items } = useInventory();
-  const pantryIds = new Set(items.map((i) => i.food_item_slug).filter(Boolean) as string[]);
-  const atRiskIds = new Set(items.filter((i) => i.estimated_expiry && daysBetween(todayISO(), i.estimated_expiry) <= 4).map((i) => i.food_item_slug).filter(Boolean) as string[]);
+  const [snack, setSnack] = useState<string | null>(null);
 
+  const recipe = RECIPES.find((r) => r.slug === id);
   if (!recipe) {
-    return <EmptyState icon="chef-hat" title="Recipe not found" actionLabel="All recipes" onAction={() => router.replace('/recipe/suggestions')} />;
+    return (
+      <View style={{ flex: 1, backgroundColor: '#FAFAF5', justifyContent: 'center' }}>
+        <EmptyState icon="👨‍🍳" title="Recipe not found" body="That recipe is not in our list — it may have been renamed." actionLabel="All recipes" onAction={() => router.replace('/recipe/suggestions')} />
+      </View>
+    );
   }
-  const present = recipe.ingredients.filter((i) => i.foodItemId && pantryIds.has(i.foodItemId)).length;
+
+  const overlay = SHELL_PANTRY_MATCHES[recipe.slug];
+  const pantryNames = new Set((overlay?.matches ?? []).map((m) => m.name.toLowerCase()));
+  const alsoNeed = recipe.ingredients.filter((i) => !pantryNames.has(i.name.toLowerCase()));
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: palette.surface }} contentContainerStyle={{ padding: spacing.md, gap: spacing.md }}>
-      <Text variant="headlineSmall" style={{ color: palette.onSurface }}>{recipe.name}</Text>
-      <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
-        <Text variant="bodyMedium" style={{ color: palette.onSurfaceVariant }}>{recipe.timeMin} min · serves {recipe.servings}</Text>
-        {recipe.vegetarian ? <Chip compact style={{ backgroundColor: palette.urgencySafeBg }}>Veg</Chip> : <Chip compact style={{ backgroundColor: palette.urgencyCriticalBg }}>Egg/Meat</Chip>}
-      </View>
+    <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
+      <Appbar.Header elevated={false} style={{ backgroundColor: '#FAFAF5' }}>
+        <Appbar.BackAction onPress={() => router.back()} />
+        <Appbar.Content title={recipe.name} titleStyle={{ color: palette.onSurface }} />
+      </Appbar.Header>
 
-      <Text variant="titleMedium" style={{ color: palette.onSurface }}>Ingredients <Text style={{ color: palette.onSurfaceVariant }}>({present}/{recipe.ingredients.filter(i=>i.required).length} required in pantry)</Text></Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-        {recipe.ingredients.map((ing, idx) => (
-          <IngredientChip key={idx} name={`${ing.name} — ${ing.qty}`} atRisk={!!ing.foodItemId && atRiskIds.has(ing.foodItemId)} />
-        ))}
-      </View>
+      <ScrollView contentContainerStyle={{ padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl }}>
+        {/* Chips row */}
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <Chip compact style={{ backgroundColor: '#F5F5F0' }}>⏱️ {recipe.timeMin} min</Chip>
+          {overlay ? <Chip compact style={{ backgroundColor: '#F5F5F0' }}>🍳 {overlay.difficulty}</Chip> : null}
+          {recipe.vegetarian ? <Chip compact style={{ backgroundColor: '#C8E6C9' }}><Text style={{ color: '#2E7D32', fontSize: 12 }}>Veg</Text></Chip> : <Chip compact style={{ backgroundColor: '#FFE082' }}><Text style={{ color: '#5C4100', fontSize: 12 }}>Not veg</Text></Chip>}
+        </View>
 
-      <Divider />
-      <Text variant="titleMedium" style={{ color: palette.onSurface }}>Steps</Text>
-      {recipe.steps.map((s, i) => (
-        <Surface key={i} elevation={0} style={{ borderRadius: radius.md, padding: spacing.sm, backgroundColor: palette.surfaceVariant }}>
-          <Text variant="bodyMedium" style={{ color: palette.onSurface }}>{i + 1}. {s}</Text>
-        </Surface>
-      ))}
+        {/* Uses from your pantry — hidden entirely when nothing matches */}
+        {overlay && overlay.matches.length > 0 ? (
+          <View style={{ gap: spacing.xs }}>
+            <Text variant="labelLarge" style={{ textTransform: 'uppercase', color: '#2E7D32' }}>Uses from your pantry</Text>
+            <View style={{ backgroundColor: palette.surface, borderRadius: radius.md, borderWidth: 1, borderColor: '#E2E2D8', padding: spacing.md, gap: spacing.sm }}>
+              {overlay.matches.map((m) => {
+                const u = URGENCY_STYLE[m.urgency];
+                return (
+                  <View key={m.name} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                    <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: u.dot }} />
+                    <View style={{ flex: 1 }}>
+                      <Text variant="bodyLarge" style={{ color: palette.onSurface }}>{m.name}</Text>
+                      <Text variant="labelSmall" style={{ color: u.text }}>{m.daysLeft <= 0 ? u.label : `~${m.daysLeft} days left (est.)`}</Text>
+                    </View>
+                    <Text variant="bodyMedium" style={{ color: palette.onSurfaceVariant }}>{m.qty}</Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
 
-      <Button mode="contained" icon="check-circle" onPress={() => router.replace('/(tabs)/inventory')}>Cooked — log it from Pantry</Button>
-    </ScrollView>
+        {/* You'll also need — hidden entirely when everything is accounted for */}
+        {alsoNeed.length > 0 ? (
+          <View style={{ gap: spacing.xs }}>
+            <Text variant="labelLarge" style={{ textTransform: 'uppercase', color: MUT }}>You&apos;ll also need</Text>
+            <View style={{ backgroundColor: palette.surface, borderRadius: radius.md, borderWidth: 1, borderColor: '#E2E2D8', padding: spacing.md, gap: spacing.xs }}>
+              {alsoNeed.map((ing) => (
+                <Text key={ing.name} variant="bodyLarge" style={{ color: palette.onSurface }}>• {ing.name} — {ing.qty}</Text>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {/* Steps */}
+        <Text variant="labelLarge" style={{ textTransform: 'uppercase', color: MUT }}>Steps</Text>
+        <View style={{ gap: spacing.sm }}>
+          {recipe.steps.map((step, i) => (
+            <View key={i} style={{ flexDirection: 'row', gap: spacing.sm, backgroundColor: palette.surface, borderRadius: radius.md, borderWidth: 1, borderColor: '#E2E2D8', padding: spacing.md }}>
+              <Text variant="titleMedium" style={{ color: '#2E7D32', minWidth: 24 }}>{i + 1}.</Text>
+              <Text variant="bodyLarge" style={{ color: palette.onSurface, flex: 1, lineHeight: 24 }}>{step}</Text>
+            </View>
+          ))}
+        </View>
+
+        <Button mode="contained" style={{ backgroundColor: '#2E7D32' }} onPress={() => setSnack('Great! 🎉 (demo — Phase C wires the inventory write)')}>
+          I cooked this! 🎉
+        </Button>
+
+        <Text variant="labelSmall" style={{ color: MUT, textAlign: 'center' }}>Source: RasOi curated recipe</Text>
+      </ScrollView>
+
+      <Snackbar visible={snack !== null} onDismiss={() => setSnack(null)} duration={5000}>{snack ?? ''}</Snackbar>
+    </View>
   );
 }
