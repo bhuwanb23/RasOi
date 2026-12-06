@@ -1,7 +1,8 @@
 /**
  * Phase B spec — one detected-item row (Scan Results, B.4). Presentation only.
  * COPY RULE (absolute): never say "confidence" or a percentage to the user.
- * Below 0.70 the row asks "Not sure about this one" and offers picker chips.
+ * D.5: uncertain rows (anything not 'exact' with confidence ≥ 0.5) ask "Not sure about this one"
+ * and offer picker chips; the 0.5 sanity floor is applied by the screen, not here.
  * shelfLife=null → "no estimate — check before use" (never invented).
  */
 import { View } from 'react-native';
@@ -17,7 +18,8 @@ export interface ScanResultItemProps {
   shelfLife: number | null;         // days; null if unresolved
   quantity: number;
   unit: 'g' | 'ml' | 'piece';
-  suggestions?: string[];           // shown when confidence < 0.70
+  mappingMethod?: 'exact' | 'alias' | 'fuzzy';   // D.5 — drives the uncertain/confirmed state
+  suggestions?: string[];           // shown on uncertain rows
   onSelectSuggestion?: (name: string) => void;
   onEdit: () => void;
   onRemove: () => void;
@@ -29,8 +31,9 @@ const STORAGE_META: Record<StorageClass, { emoji: string; label: string }> = {
   freezer: { emoji: '❄️', label: 'Freezer' },
 };
 
-export function ScanResultItem({ name, icon, confidence, storage, shelfLife, quantity, unit, suggestions, onSelectSuggestion, onEdit, onRemove }: ScanResultItemProps) {
-  const lowConfidence = confidence < 0.7;
+export function ScanResultItem({ name, icon, confidence, storage, shelfLife, quantity, unit, mappingMethod, suggestions, onSelectSuggestion, onEdit, onRemove }: ScanResultItemProps) {
+  // D.5 — no threshold theatre: confirmed only when the mapper said 'exact' (≥ 0.5 sanity floor is our screen's rule).
+  const lowConfidence = mappingMethod === undefined ? confidence < 0.5 : !(mappingMethod === 'exact' && confidence >= 0.5);
   const unitLabel = unit === 'piece' ? (quantity === 1 ? 'piece' : 'pieces') : unit;
 
   return (

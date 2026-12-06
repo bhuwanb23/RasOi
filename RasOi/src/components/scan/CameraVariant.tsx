@@ -72,7 +72,7 @@ export default function CameraVariant() {
   const clearTimer = () => { if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; } };
 
   /** B.4 payload: items Mirage+mapper could place on the seed; user edits/confirms everything. */
-  const detectionsParam = (items: Array<{ foodItemSlug: string; name: string; confidence: number }>, unmapped: string[]) => {
+  const detectionsParam = (items: Array<{ foodItemSlug: string; name: string; confidence: number; mappingMethod?: 'exact' | 'alias' | 'fuzzy' }>, unmapped: string[]) => {
     const rows = items.map((it) => {
       const seed = FOOD_ITEMS.find((f) => f.slug === it.foodItemSlug);
       const piece = seed?.unit === 'piece';
@@ -80,6 +80,7 @@ export default function CameraVariant() {
         slug: it.foodItemSlug,
         name: it.name,
         confidence: it.confidence,
+        mappingMethod: it.mappingMethod,
         storage: 'fridge' as const,
         quantity: piece ? (it.foodItemSlug === 'eggs' ? 6 : 1) : 500,
         unit: piece ? 'piece' : 'g',

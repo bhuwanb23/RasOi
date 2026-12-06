@@ -37,6 +37,15 @@
 - Harm found & fixed during dev: fuzzy matcher mapped 'leaf' → 'curry leaves' (false item); direction reversed-rejected; generic labels now unmappable. IN-HOUSE 4 DEC QC OBSERVATIONS REMAIN THE BIGGEST QUALITY RISK (128×128 SDK resize).
 - Sideload model on the demo phone: download mirage.cact once via `downloadMirageModel()` (__DEV__ helper, HF URL) OR pre-stage at documentDirectory/mirage/mirage.cact. Demo/APK does NOT bundle it.
 
+## Files now on spike/d1-mirage (all UNVERIFIED until the gate run)
+- D.1: mirageService.ts (local-path CactusLM; DEV downloadMirageModel via HF), mirageParse.ts (pure parser)
+- D.2: captureAndAnalyze.ts + CameraVariant (viewfinder/analyzing/failed; 10 s auto-cancel; Cancel→type-instead)
+- D.3: foodMapper.ts (slug-keyed dictionary; exact/alias/fuzzy ×0.8; generics unmapped)
+- D.4: dateParser.ts (pure; wired behind extractDates; NO UI; built ONLY if real-package OCR passes in the spike)
+- D.5: scan-results + ScanResultItem (confirmed = exact && conf ≥ 0.5; uncertain = fuzzy/alias or weak exact; ≤3 seed-similar suggestions; "None of these → type it" escape hatch)
+- verify:phase-d = execution proof of parsing/mapping/regen only (ALL GREEN). Mirage quality UNTESTABLE without this phone.
+- Extra spike-day step for D.4: shoot 5 REAL packaged-food photos (masala/sugar/rusk/tea/oil) and confirm ≥3 yield parseable dates; if not, D.4 is skipped entirely (no mention, no UI).
+
 ## Hourly plan (hard boundaries)
 - **08:00–08:45 — SDK reality check.** Read the actual `cactus-react-native` docs/README at the installed version (npm view cactus-react-native versions; repo README; example app). Answer in writing: (a) can the package load Mirage (`.cact` weights / HF Cactus-Compute repo), and HOW? (b) what is the real init/signature for image inference? (c) does it need NPU ("Pro"), and does our phone have one supported by the SDK? If the answer to (a) is **no**: stop; gate 3 fails; jump to "Cut decision" below. Do not burn the window trying to force it.
 - **08:45–09:30 — Install + build.** In the throwaway spike branch (NOT master; `spike/d1-mirage` off latest master `5df4046`): `npx expo install cactus-react-native react-native-nitro-modules` → `npx expo prebuild` → `eas build --profile development --platform android` (internal APK to the demo phone). **Gate 1** (install & build succeeds) is decided here — if prebuild or EAS fails twice, cut.

@@ -5,6 +5,9 @@
  * type-to-add — it NEVER shows sample/demo detections.
  * Copy rule (absolute): never say "confidence" or a percentage to the user —
  * say "Not sure about this one." Group headers are "Looks right" / "Not sure about this one".
+ * D.5 (spike branch): grouping is by the mapper — 'exact' && confidence ≥ 0.5 ⇒ confirmed,
+ * otherwise uncertain with ≤3 seed-similar suggestions and a permanent "None of these → type it"
+ * escape hatch. No threshold theatre; the user edits or deletes any row.
  * Phase C wires the WRITE path: "Add N items" routes each confirmed row through
  * inventoryStore.addItem (C.1 engine, addedVia: 'scan').
  */
@@ -22,12 +25,14 @@ import { useAppStore } from '../stores/appStore';
 import { useInventoryStore } from '../stores/inventoryStore';
 import { foodIcon } from '../lib/utils/foodIcons';
 import { parseQuantityToGrams } from '../lib/utils/unitConversions';
+import { getSuggestionsForUncertain } from '../lib/ai/foodMapper';
 import { todayISO } from '../lib/utils/dateHelpers';
 
 interface ScanResult {
   id: string; name: string; icon: string; confidence: number;
   storage: StorageClass; shelfLife: number | null;
   quantity: number; unit: 'g' | 'ml' | 'piece';
+  mappingMethod?: 'exact' | 'alias' | 'fuzzy';   // D.5 — drives confirmed/uncertain, not the confidence band
   suggestions?: string[];
 }
 
@@ -46,6 +51,11 @@ function parseDetections(raw: string | undefined): ScanResult[] {
       const unit = ['g', 'ml', 'piece'].includes(row?.unit) ? row.unit : 'g';
       const quantity = typeof row?.quantity === 'number' && row.quantity > 0 ? row.quantity : 500;
       const matched = FOOD_ITEMS.find((f) => f.slug === row?.slug || f.name.toLowerCase() === name.toLowerCase());
+      const mappingMethod = ['exact', 'alias', 'fuzzy'].includes(row?.mappingMethod) ? row.mappingMethod : undefined;
+      // D.5 — uncertain rows get up to 3 seed-similar suggestions (escape hatch rendered by the row)
+      const uncertain = !(mappingMethod === 'exact' && confidence >= 0.5);
+      const suggestionsRaw = Array.isArray(row?.suggestions) ? row.suggestions.filter((x: unknown) => typeof x === 'string') : undefined;
+      const suggestions = suggestionsRaw ?? (uncertain ? getSuggestionsForUncertain(name, 3) : undefined);
       out.push({
         id: `det-${i}`,
         name: matched?.name ?? name,
@@ -55,7 +65,8 @@ function parseDetections(raw: string | undefined): ScanResult[] {
         shelfLife: null,
         quantity,
         unit,
-        suggestions: Array.isArray(row?.suggestions) ? row.suggestions.filter((x: unknown) => typeof x === 'string') : undefined,
+        mappingMethod,
+        suggestions: suggestions && suggestions.length > 0 ? suggestions : undefined,
       });
     }
     return out;
@@ -126,10 +137,13 @@ export default function ScanResultsScreen() {
   };
 
   const removeItem = (id: string) => setItems((list) => list.filter((i) => i.id !== id));
-  const pickSuggestion = (id: string, name: string) => setItems((list) => list.map((i) => (i.id === id ? { ...i, name, confidence: 0.8, shelfLife: seedShelfLife(name, i.storage), suggestions: undefined } : i)));
+  const pickSuggestion = (id: string, name: string) => setItems((list) => list.map((i) => (i.id === id ? { ...i, name, confidence: 0.9, mappingMethod: 'exact' as const, shelfLife: seedShelfLife(name, i.storage), suggestions: undefined } : i)));
 
-  const high = items.filter((i) => i.confidence >= 0.7);
-  const low = items.filter((i) => i.confidence < 0.7);
+  // D.5 — confirmed: mapper said exact AND confidence ≥ 0.5 sanity floor. Everything else is uncertain.
+  const getItemDisplayState = (i: ScanResult): 'confirmed' | 'uncertain' =>
+    i.mappingMethod === 'exact' && i.confidence >= 0.5 ? 'confirmed' : 'uncertain';
+  const high = items.filter((i) => getItemDisplayState(i) === 'confirmed');
+  const low = items.filter((i) => getItemDisplayState(i) === 'uncertain');
 
   const onAddAll = () => {
     // Phase C — real batch write: one inventoryStore.addItem per confirmed row (C.1 engine, addedVia: 'scan').
@@ -190,6 +204,9 @@ export default function ScanResultsScreen() {
             {low.map((item) => (
               <ScanResultItem key={item.id} {...item} unit={item.unit} onEdit={() => openEdit(item)} onRemove={() => removeItem(item.id)} onSelectSuggestion={(name) => pickSuggestion(item.id, name)} />
             ))}
+            <Button mode="text" textColor="#2E7D32" onPress={() => router.replace('/manual-add')} style={{ alignSelf: 'flex-start' }}>
+              None of these → type it
+            </Button>
           </View>
         ) : null}
 

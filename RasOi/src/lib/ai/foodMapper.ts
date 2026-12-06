@@ -14,6 +14,7 @@
  *  - snakeCase/case-tolerant: labels are lower-cased and trimmed before lookup.
  */
 import { FOOD_ITEMS } from '../data/foodItems';
+export { extractDates } from './dateParser';
 
 export type MappingMethod = 'exact' | 'alias' | 'fuzzy';
 
@@ -126,4 +127,27 @@ export function mapToFoodItems(detectedObjects: Array<{ label: string; confidenc
     usedSlugs.add(hit.slug);
   }
   return { mapped, unmapped };
+}
+
+/**
+ * D.5 — suggestions for UNCERTAIN rows (mappingMethod !== 'exact', or exact with near-zero
+ * confidence). Category-unaware by necessity (the mapper only knows the raw label):
+ * rank seed items by shared ≥4-char word tokens with the label; cap 3; empty when nothing
+ * resembles it (the UI always shows "None of these → type it" as the escape hatch).
+ */
+export function getSuggestionsForUncertain(label: string, limit = 3): string[] {
+  const tokens = norm(label).split(' ').filter((t) => t.length >= 4);
+  if (tokens.length === 0) return [];
+  const scored: Array<{ name: string; score: number }> = [];
+  for (const f of FOOD_ITEMS) {
+    const n = norm(f.name);
+    const slug = norm(f.slug.replace(/-/g, ' '));
+    let score = 0;
+    for (const t of tokens) {
+      if (n.includes(t) || slug.includes(t)) score += 1;
+    }
+    if (score > 0) scored.push({ name: f.name, score });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit).map((x) => x.name);
 }

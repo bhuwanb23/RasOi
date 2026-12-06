@@ -46,6 +46,30 @@ const seedSlugs = ['tomato','onion','potato','coriander-leaves','curry-leaves','
 const ownNamesOk = mapToFoodItems(seedSlugs.map((s) => ({ label: s.replace(/-/g, ' '), confidence: 0.9 })));
 assert(ownNamesOk.mapped.length >= 20, `slug-with-spaces labels resolve (${ownNamesOk.mapped.length}/27)`);
 
+console.log('\n[D.4] OCR date extraction (Indian convention; past/future guards; never invents)');
+import { extractDates } from '../src/lib/ai/dateParser';
+const isoToday = new Date();
+const now = new Date();
+const yr = now.getUTCFullYear();
+assert(extractDates(['Best before: 15/01/' + (yr + 1)])[0] === `${yr + 1}-01-15`, 'best before DD/MM/YYYY → ISO');
+assert(extractDates(['use by 03-06-' + (yr + 1)])[0] === `${yr + 1}-06-03`, 'use by DD-MM-YYYY (day first) → ISO');
+assert(extractDates(['EXP: 12/' + (yr + 1)])[0] === `${yr + 1}-12-01`, 'MM/YYYY → first of month');
+assert(extractDates(['15 Jan ' + (yr + 1)])[0] === `${yr + 1}-01-15`, 'day + month-name → ISO');
+assert(extractDates(['jan ' + (yr + 1)])[0] === `${yr + 1}-01-01`, 'month-name only → 1st');
+assert(extractDates(['best before: 15/01/2001']).length === 0, 'past date rejected');
+assert(extractDates(['25/12/' + (yr + 9)]).length === 0, '>3 years future rejected (misread guard)');
+assert(extractDates(['super', 'leaf', '']).length === 0, 'garbage OCR → no dates (never invented)');
+assert(extractDates(['exp 30/02/' + (yr + 1)]).length === 0, 'impossible date 30/02 rejected');
+assert(extractDates(['15/01/' + (yr + 1), 'best before 15/01/' + (yr + 1)]).length === 1, 'duplicates collapse to one');
+
+console.log('\n[D.5] Uncertain-row suggestions (seed similarity, ≤3, cap respected)');
+import { getSuggestionsForUncertain } from '../src/lib/ai/foodMapper';
+const sug = getSuggestionsForUncertain('corriander');
+assert(sug.length <= 3, 'at most 3 suggestions');
+const corianderSug = getSuggestionsForUncertain('coriander');
+assert(corianderSug.length > 0 && corianderSug.some((x) => /coriander/i.test(x)), 'coriander label → coriander suggestion');
+assert(getSuggestionsForUncertain('zzzqqq xxyy').length === 0, 'gibberish → no suggestions (escape hatch covers)');
+
 console.log('\nSpike-D (pure logic) verification: ' + (failures === 0 ? 'ALL GREEN' : `${failures} FAILURE(S)`));
 console.log('(Quality of Mirage itself is NOT testable without the demo phone — see D1-mirage-spike-runbook.md gate table.)');
 process.exit(failures === 0 ? 0 : 1);
