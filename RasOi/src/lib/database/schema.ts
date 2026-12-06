@@ -1,0 +1,105 @@
+/**
+ * A.6 spec (corrected inline) — 8 tables (6 per spec + settings + meta for migrations/audit).
+ * Honesty corrections vs the supplied A.6:
+ *  - co2e_per_kg is NULLABLE — inventing factors is excluded; NULL rows are excluded from tallies.
+ *  - estimated_expiry is NULLABLE — unknown items carry no fabricated date.
+ *  - storage_tip_multiplier DOES NOT EXIST — practical tips only, never numeric shelf-life multipliers.
+ *  - kg_saved → kg_counted; rupee_saved → rupee_value_est; co2e_avoided → co2e_scenario_kg
+ *    (undifferentiated "savings" copy is banned; impact is reported with denominators).
+ *  - weekly_summary totals carry the same neutral names.
+ * v3 (6 Dec, A.7): food category CHECK extended with 'cooked' (10 cooked-dish seed items).
+ * PRAGMA user_version drives migrations (spec); meta keeps seed audit.
+ */
+export const USER_VERSION = 3; // v1 = 4 Dec, v2 = 6 Dec (A.6) — both dev-only; dropped by migration
+export const DDL = `
+CREATE TABLE IF NOT EXISTS food_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  name_tamil TEXT,
+  category TEXT NOT NULL CHECK (category IN ('vegetable','fruit','staple','protein','dairy','spice','condiment','cooked')),
+  unit TEXT NOT NULL,
+  price_per_unit_inr REAL NOT NULL,
+  shelf_life_counter_days REAL,
+  shelf_life_fridge_days REAL,
+  shelf_life_freezer_days REAL,
+  co2e_per_kg REAL,
+  co2e_category TEXT,
+  co2e_note TEXT,
+  storage_tip TEXT
+);
+CREATE TABLE IF NOT EXISTS inventory (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  food_item_id INTEGER REFERENCES food_items(id),
+  name TEXT NOT NULL,
+  quantity_g REAL NOT NULL DEFAULT 500,   -- grams; 500 g default when not parseable (documented)
+  storage_method TEXT NOT NULL DEFAULT 'fridge' CHECK (storage_method IN ('counter','fridge','freezer')),
+  added_via TEXT NOT NULL DEFAULT 'manual' CHECK (added_via IN ('scan','manual','quick_add')),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','used','frozen','tossed','expired')),
+  added_date TEXT NOT NULL,
+  estimated_expiry TEXT,
+  tip_applied INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS outcomes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  inventory_id INTEGER NOT NULL REFERENCES inventory(id),
+  outcome TEXT NOT NULL CHECK (outcome IN ('used','frozen','tossed','partial_used')),
+  outcome_date TEXT NOT NULL,
+  kg_involved REAL NOT NULL DEFAULT 0,
+  kg_counted REAL NOT NULL DEFAULT 0,          -- same as kg_involved for used/frozen; 0 for tossed/partial_used
+  rupee_value_est REAL NOT NULL DEFAULT 0,     -- "value of food cooked (est.)" — not "saved"
+  co2e_scenario_kg REAL NOT NULL DEFAULT 0,    -- kg × OWID factor; scenario, not measured
+  associated_recipe_id INTEGER REFERENCES recipes(id),
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS recipes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  name_tamil TEXT,
+  ingredients TEXT NOT NULL,   -- JSON [{food_item_id:int|null, name, quantity_g?, qty, required}]
+  steps TEXT NOT NULL,         -- JSON array of strings
+  cook_time_minutes INTEGER NOT NULL,
+  is_use_it_up INTEGER NOT NULL DEFAULT 1,
+  tags TEXT NOT NULL DEFAULT '[]',  -- JSON array
+  source TEXT NOT NULL DEFAULT 'curated' CHECK (source IN ('curated','gemini')),
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS recipe_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  recipe_id INTEGER NOT NULL REFERENCES recipes(id),
+  date_cooked TEXT NOT NULL,
+  ingredients_used TEXT NOT NULL DEFAULT '[]',  -- JSON [{inventory_id, quantity_g}]
+  user_rating INTEGER,                           -- 1–5, nullable
+  was_app_suggested INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS weekly_summary (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  week_start TEXT NOT NULL UNIQUE,   -- ISO Monday
+  total_items_tracked INTEGER NOT NULL DEFAULT 0,
+  items_used INTEGER NOT NULL DEFAULT 0,
+  items_frozen INTEGER NOT NULL DEFAULT 0,
+  items_tossed INTEGER NOT NULL DEFAULT 0,
+  total_kg_counted REAL NOT NULL DEFAULT 0,
+  total_value_est_inr REAL NOT NULL DEFAULT 0,
+  total_co2e_scenario_kg REAL NOT NULL DEFAULT 0,
+  streak_days INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_inventory_status ON inventory(status);
+CREATE INDEX IF NOT EXISTS idx_inventory_expiry ON inventory(estimated_expiry);
+CREATE INDEX IF NOT EXISTS idx_inventory_food_item ON inventory(food_item_id);
+CREATE INDEX IF NOT EXISTS idx_outcomes_date ON outcomes(outcome_date);
+CREATE INDEX IF NOT EXISTS idx_recipe_history_date ON recipe_history(date_cooked);
+`;
