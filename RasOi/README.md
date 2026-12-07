@@ -21,7 +21,7 @@ Camera (`react-native-vision-camera`) is a dependency only; **the demo path does
 - mid-range Android (₹10–15k class) for the dev build
 
 ```bash
-npm install
+npm install --legacy-peer-deps   # peer-dep resolution; Expo SDK 58 + RN
 npx expo prebuild     # generates android/ and ios/ (git-ignored)
 npx expo run:android  # development build — Expo Go CANNOT run this app
 ```
@@ -153,6 +153,10 @@ Static code-level audit of all food-safety-relevant copy against the 24-checkpoi
 
 Cold start < 3 s (splash → Home) · Home renders 7 items < 500 ms · 20-item scroll at 60 fps (no dropped frames in 10 s fling) · Pantry search filters instantly while typing · Outcome sheet < 200 ms to interactive · Outcome tap feels instant (exit animation ≤ 180 ms) · Impact dashboard < 500 ms to final values · Cook-Tonight list < 300 ms · peak memory < 150 MB · DB ≤ 1 MB after full seed. **None of these can run in the dev sandbox — the measurement harness for every one of them lives in `docs/E7-physical-test.md`.**
 
+## Architecture (Phase F)
+
+Layered Expo Router app, fully offline-capable — see `docs/architecture.svg` (committed SVG diagram). In one line: **screens → Zustand stores → pure engines (shelf-life, scoring, impact, notifications) → SQLite (WAL, 8 tables, v7 via PRAGMA user_version)**; the only network path is the optional, hard-gated Gemini card (`isGeminiEnabled()` — default false, never in the demo path) and no image/AI path is reachable in a default build.
+
 ## A.5 theme (as specified 6 Dec 2026)
 Kitchen Herb Green (`primary #2E7D32`, light `#60AD5E`, dark `#005005`, container `#C8E6C9`) + Warm Turmeric (`#F9A825`, container `#FFF8E1`). Semantic urgency: safe `#4CAF50` · warning `#FF9800` · critical `#F44336` · frozen `#42A5F5`. **Tossed outcome is grey `#9E9E9E`, deliberately not red.** Warm off-white background `#FAFAF5` — a kitchen counter, not a hospital. System fonts (Roboto/SF Pro), 8-point grid, MD3 via `<PaperProvider theme={rasOiTheme}>`. AA review happens in Phase E QA; urgency fills carry dark text.
 
@@ -194,6 +198,11 @@ Three labelled numbers — items used / captured, value of food cooked (est.), s
 
 ## Limitations
 Estimates, not measurements; global-mean factors (not India-specific); no validated users yet; quick-add is text search (no CV in demo unless spike passes); runtime never executed (no device/emulator; seeds unrun); **no APK built yet — A.10 requires the user's EAS login and quota**; weekly roll-up now live (outcomes-derived; weekly_summary table unused); rolling 7-day activity wired; outcome/cook writes are wired to the UI (stores called by every screen) but nothing has run on a phone; Tamil labels unreviewed; Gemini path untested and its key extractable from bundles; `POST_NOTIFICATIONS` now declared in `app.json` but never delivered on a device (prebuild/APK not re-run); license holder "RasOi contributors" (MIT) — team's final MIT vs Apache-2.0 call pending.
+
+## Pilot & roadmap (post-hackathon)
+
+**Pilot proposal (design in `green-shift-hacks/docs/design-thinking/`):** a 4–6 week controlled pilot — 10–20 households, weekly kg-of-avoidable-food-waste review, pre-registered baseline before any claim is made. No impact claim is made now; the app counts only what the household logs.
+**Post-hackathon:** user validation interviews (H3 hypothesis check) · Tamil label review flip (`TAMIL_NAMES_VERIFIED`) · licensed FSSAI-aligned shelf-life dataset · optional on-device AI as a *measured* experiment only · export to CSV for the pilot.
 
 ## License
 MIT (holder: RasOi contributors). Final choice before submission is the team's.
