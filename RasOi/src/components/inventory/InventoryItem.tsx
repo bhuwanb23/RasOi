@@ -6,11 +6,13 @@
  * Wired at the screen layer (inventoryStore) in Phase C — this component stays presentation-only.
  */
 import { View, Pressable } from 'react-native';
+import { memo } from 'react';
 import { Text, Surface } from 'react-native-paper';
 import Swipeable, { SwipeDirection } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { palette, spacing, radius } from '../../theme';
 import { UrgencyChip } from '../common/UrgencyChip';
+import { haptics } from '../../lib/utils/haptics';
 import type { StorageClass } from '../../types/food';
 import type { OutcomeKind } from '../../types/inventory';
 
@@ -36,7 +38,7 @@ const STORAGE_META: Record<StorageClass, { emoji: string; label: string }> = {
   freezer: { emoji: '❄️', label: 'Freezer' },
 };
 
-export function InventoryItem({ icon, name, storage, addedDaysAgo, quantity, daysLeft, onSwipeLeft, onSwipeRight, onEdit, onRemove, onOutcome, onStillHave, onPress }: InventoryItemProps) {
+export const InventoryItem = memo(function InventoryItem({ icon, name, storage, addedDaysAgo, quantity, daysLeft, onSwipeLeft, onSwipeRight, onEdit, onRemove, onOutcome, onStillHave, onPress }: InventoryItemProps) {
   const storageMeta = STORAGE_META[storage];
   const addedLabel = addedDaysAgo <= 0 ? 'added today' : addedDaysAgo === 1 ? 'added 1d ago' : `added ${addedDaysAgo}d ago`;
 
@@ -73,6 +75,7 @@ export function InventoryItem({ icon, name, storage, addedDaysAgo, quantity, day
     <Swipeable
       renderLeftActions={onEdit || onRemove ? renderLeftActions : undefined}
       renderRightActions={onOutcome || onStillHave ? renderRightActions : undefined}
+      onSwipeableWillOpen={() => haptics.light()}   // E.3 — swipe crossed the threshold (before release)
       onSwipeableOpen={(dir) => { if (dir === SwipeDirection.LEFT) onSwipeLeft?.(); else onSwipeRight?.(); }}
     >
       <Surface elevation={1} style={{ borderRadius: radius.md, padding: spacing.md, marginVertical: spacing.xs, backgroundColor: palette.surface }}>
@@ -90,4 +93,4 @@ export function InventoryItem({ icon, name, storage, addedDaysAgo, quantity, day
       </Surface>
     </Swipeable>
   );
-}
+});

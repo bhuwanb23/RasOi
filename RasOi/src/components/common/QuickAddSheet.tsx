@@ -6,7 +6,8 @@
  * The storage-tip multiplier (×1.1–1.5, user-supplied heuristic) applies ONLY when the user
  * ticks "✅ Applied tip" — never automatically, always disclosed.
  * No seasonal/climate factor exists anywhere (the invented ×0.70/×0.75/×0.85/×1.00 tables
- * were withdrawn). nameTamil shown small/secondary — unreviewed Tamil, flagged.
+ * were withdrawn). nameTamil HIDDEN by default — E.4: unreviewed Tamil ships only after speaker sign-off
+ * (TAMIL_NAMES_VERIFIED in lib/utils/constants.ts). The column stays; the UI omits it.
  * Persistence is Phase C; nothing writes here yet.
  */
 import { useEffect, useState } from 'react';
@@ -14,6 +15,7 @@ import { View, KeyboardAvoidingView, Platform } from 'react-native';
 import { Text, Button, Portal, Modal, SegmentedButtons, IconButton, Checkbox } from 'react-native-paper';
 import { Pressable } from 'react-native';
 import { palette, spacing, radius } from '../../theme';
+import { TAMIL_NAMES_VERIFIED } from '../../lib/utils/constants';
 import { useAppStore } from '../../stores/appStore';
 import { calculateShelfLife } from '../../lib/engines/shelfLife';
 import { todayISO } from '../../lib/utils/dateHelpers';
@@ -93,7 +95,7 @@ export function QuickAddSheet({ item, visible, onDismiss, onAdd, onAddAnother }:
               <Text style={{ fontSize: 44 }}>{item.icon}</Text>
               <View style={{ flex: 1 }}>
                 <Text variant="titleMedium" style={{ color: palette.onSurface }}>{item.name}</Text>
-                {item.nameTamil ? <Text variant="labelSmall" style={{ color: palette.onSurfaceVariant }}>{item.nameTamil}</Text> : null}
+                {TAMIL_NAMES_VERIFIED && item.nameTamil ? <Text variant="labelSmall" style={{ color: palette.onSurfaceVariant }}>{item.nameTamil}</Text> : null}
               </View>
             </View>
 

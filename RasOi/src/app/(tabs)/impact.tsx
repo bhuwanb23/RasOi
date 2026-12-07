@@ -13,10 +13,12 @@ import { useRouter } from 'expo-router';
 import { spacing, palette } from '../../theme';
 import { EmptyState } from '../../components/common/EmptyState';
 import { useImpactStore } from '../../stores/impactStore';
+import { AnimatedNumber } from '../../components/common/AnimatedNumber';
+import { formatCO2e, formatRupees } from '../../lib/utils/formatters';
 
 const MUT = '#6B6B60';
-const fmtCo2e = (v: number) => (v > 0 && v < 1 ? v.toFixed(2) : v.toFixed(1));
-const fmtInr = (v: number) => `₹${Math.round(v)}`;
+const fmtCo2e = formatCO2e;
+const fmtInr = (v: number) => `₹${formatRupees(v)}`;
 const CARD = { backgroundColor: palette.surface, borderRadius: 16, borderWidth: 1, borderColor: '#E2E2D8', padding: spacing.md } as const;
 
 export default function ImpactScreen() {
@@ -41,12 +43,12 @@ export default function ImpactScreen() {
         <View style={[CARD, { marginHorizontal: spacing.md, gap: spacing.xs }]}>
           <Text variant="labelLarge" style={{ color: MUT }}>Items used</Text>
           <Text style={{ fontSize: 56, lineHeight: 64, fontWeight: '700' }}>
-            <Text style={{ fontSize: 56, color: '#2E7D32' }}>{tw.itemsUsed}</Text>
+            <AnimatedNumber value={tw.itemsUsed} style={{ fontSize: 56, lineHeight: 64, fontWeight: '700', color: '#2E7D32' }} />
             <Text style={{ fontSize: 56, color: MUT }}> of {tw.itemsTotal}</Text>
           </Text>
           <Divider style={{ marginVertical: spacing.xs }} />
           <Text variant="labelLarge" style={{ color: MUT }}>Food cooked</Text>
-          <Text variant="headlineMedium" style={{ color: '#1A1A1A' }}>~{fmtInr(tw.foodCookedRupees)} (est.)</Text>
+          <Text variant="headlineMedium" style={{ color: '#1A1A1A' }}>~<AnimatedNumber value={tw.foodCookedRupees} format={fmtInr} /> (est.)</Text>
           <Divider style={{ marginVertical: spacing.xs }} />
           <Text variant="labelLarge" style={{ color: MUT }}>CO₂e range</Text>
           <Text variant="headlineMedium" style={{ color: '#1A1A1A' }}>~{fmtCo2e(tw.co2eLow)} – {fmtCo2e(tw.co2eHigh)} kg (est.)</Text>
@@ -56,11 +58,11 @@ export default function ImpactScreen() {
         <View style={[CARD, { marginHorizontal: spacing.md, gap: spacing.xs }]}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>Items used</Text>
-            <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>{at.itemsUsed} of {at.itemsTotal}</Text>
+            <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}><AnimatedNumber value={at.itemsUsed} /> of {at.itemsTotal}</Text>
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>Food cooked</Text>
-            <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>~{fmtInr(at.foodCookedRupees)} (est.)</Text>
+            <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>~<AnimatedNumber value={at.foodCookedRupees} format={fmtInr} /> (est.)</Text>
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>CO₂e range</Text>

@@ -12,8 +12,10 @@ import { useImpactStore } from '../../stores/impactStore';
 import { useInventoryStore } from '../../stores/inventoryStore';
 import { palette, spacing } from '../../theme';
 import { UrgencyChip } from '../../components/common/UrgencyChip';
+import { Skeleton, SkeletonRow } from '../../components/common/Skeleton';
 import { EmptyState } from '../../components/common/EmptyState';
 import { foodIcon } from '../../lib/utils/foodIcons';
+import { formatCO2e, formatRupees } from '../../lib/utils/formatters';
 
 const COLOR_TEXT = '#1A1A1A';
 const COLOR_MUTED = '#6B6B60';
@@ -24,6 +26,7 @@ export default function HomeScreen() {
   const cookTonight = useRecipeStore((st) => st.cookTonightRecipe);
   const thisWeek = useImpactStore((st) => st.thisWeek);
   const items = useInventoryStore((st) => st.items);
+  const isLoading = useInventoryStore((st) => st.isLoading);
   useEffect(() => {
     useInventoryStore.getState().loadFromDB();
     useRecipeStore.getState().calculateSuggestions();
@@ -32,6 +35,41 @@ export default function HomeScreen() {
 
   const useSoon = items.filter((i) => i.daysRemaining !== null && i.daysRemaining <= 6).slice(0, 4);
   const extraSoon = items.filter((i) => i.daysRemaining !== null && i.daysRemaining <= 6).length - useSoon.length;
+
+  // E.1 — first populate only. Lists hydrate synchronously from SQLite after mount, so this
+  // shows for a heartbeat at most; it exists so slow devices never see a blank dashboard.
+  if (isLoading) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
+        <Appbar.Header elevated={false} style={{ backgroundColor: '#FAFAF5' }}>
+          <Appbar.Content title="RasOi" titleStyle={{ color: '#2E7D32', fontWeight: '700' }} subtitle="ரசோய்" subtitleStyle={{ color: COLOR_MUTED }} />
+        </Appbar.Header>
+        <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl, gap: spacing.sm }}>
+          <List.Subheader style={{ textTransform: 'uppercase', color: COLOR_MUTED, paddingBottom: 0 }}>Use soon</List.Subheader>
+          <Card mode="outlined" style={{ marginHorizontal: spacing.md, borderRadius: 16, borderColor: palette.surfaceVariant }}>
+            {[0, 1, 2].map((i) => <SkeletonRow key={i} />)}
+          </Card>
+          <List.Subheader style={{ textTransform: 'uppercase', color: COLOR_MUTED, paddingBottom: 0 }}>Cook this first</List.Subheader>
+          <Card mode="elevated" elevation={2} style={{ marginHorizontal: spacing.md, borderRadius: 16, marginTop: spacing.sm }}>
+            <Card.Content style={{ gap: spacing.xs }}>
+              <Skeleton width="40%" height={14} />
+              <Skeleton width="75%" height={22} />
+              <Skeleton width="100%" height={14} />
+              <Skeleton width="60%" height={14} />
+            </Card.Content>
+          </Card>
+          <List.Subheader style={{ textTransform: 'uppercase', color: COLOR_MUTED, paddingBottom: 0 }}>This week</List.Subheader>
+          <Card mode="outlined" style={{ marginHorizontal: spacing.md, borderRadius: 16 }}>
+            <Card.Content style={{ gap: spacing.sm }}>
+              <Skeleton width="45%" height={16} />
+              <Skeleton width="70%" height={22} />
+              <Skeleton width="35%" height={16} />
+            </Card.Content>
+          </Card>
+        </ScrollView>
+      </View>
+    );
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
@@ -125,12 +163,12 @@ export default function HomeScreen() {
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <Text variant="bodyLarge" style={{ color: COLOR_TEXT }}>Food cooked</Text>
-              <Text variant="bodyLarge" style={{ color: COLOR_TEXT }}>~₹{Math.round(thisWeek.foodCookedRupees)} (est.)</Text>
+              <Text variant="bodyLarge" style={{ color: COLOR_TEXT }}>~₹{formatRupees(thisWeek.foodCookedRupees)} (est.)</Text>
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <Text variant="bodyLarge" style={{ color: COLOR_TEXT }}>CO₂e range</Text>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text variant="bodyLarge" style={{ color: COLOR_TEXT }}>~{thisWeek.co2eLow.toFixed(1)}–{(thisWeek.co2eHigh > 0 && thisWeek.co2eHigh < 1 ? thisWeek.co2eHigh.toFixed(2) : thisWeek.co2eHigh.toFixed(1))} kg</Text>
+                <Text variant="bodyLarge" style={{ color: COLOR_TEXT }}>~{formatCO2e(thisWeek.co2eLow)}–{formatCO2e(thisWeek.co2eHigh)} kg</Text>
                 <Text variant="labelSmall" style={{ color: COLOR_MUTED }}>(est.)</Text>
               </View>
             </View>

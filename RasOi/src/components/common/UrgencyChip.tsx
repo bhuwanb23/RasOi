@@ -1,11 +1,15 @@
 /**
  * Phase B spec — THE urgency chip. Every rendered chip always includes "(est.)".
  * No exceptions, no toggles. Colors are spec-hardcoded; AA text review is scheduled in Phase E.
- * Text on these fills: critical/warning/safe/frozen — see B.2 logs.
+ * E.2: urgency tone changes cross-fade over 200 ms. Color props are JS-thread-only in RN,
+ * so that one animation opts out of useNativeDriver deliberately (documented deviation).
+ * Reduced motion → tone switches instantly.
  */
-import { StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet } from 'react-native';
 import { Text } from 'react-native-paper';
+import { useEffect, useRef, useState } from 'react';
 import { getUrgency } from '../../lib/engines/shelfLife';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 export interface UrgencyChipProps {
   daysLeft: number | null; // null = frozen
@@ -32,12 +36,28 @@ export function UrgencyChip({ daysLeft, size = 'md' }: UrgencyChipProps) {
   else if (urgency === 'warning') { tone = TONES.warning; text = `~${daysLeft} days left (est.)`; }
   else { tone = TONES.safe; text = `~${daysLeft} days left (est.)`; }
 
+  const reducedMotion = useReducedMotion();
+  const fromRef = useRef(tone.bg);
+  const [fromColor, setFromColor] = useState(tone.bg);
+  const anim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (fromRef.current === tone.bg) return;
+    const from = fromRef.current;
+    fromRef.current = tone.bg;
+    if (reducedMotion) { setFromColor(tone.bg); anim.setValue(1); return; }
+    setFromColor(from);
+    anim.setValue(0);
+    Animated.timing(anim, { toValue: 1, duration: 200, useNativeDriver: false }).start(); // documented: colors are JS-thread
+  }, [tone.bg, reducedMotion, anim]);
+
+  const bg = anim.interpolate({ inputRange: [0, 1], outputRange: [fromColor, tone.bg] });
   const padH = size === 'sm' ? 10 : 12;
   const padV = size === 'sm' ? 3 : 5;
   return (
-    <View style={[styles.chip, { backgroundColor: tone.bg, paddingHorizontal: padH, paddingVertical: padV }]}>
+    <Animated.View style={[styles.chip, { backgroundColor: bg, paddingHorizontal: padH, paddingVertical: padV }]}>
       <Text style={[styles.text, size === 'sm' && styles.textSm, { color: tone.fg }]}>{text}</Text>
-    </View>
+    </Animated.View>
   );
 }
 

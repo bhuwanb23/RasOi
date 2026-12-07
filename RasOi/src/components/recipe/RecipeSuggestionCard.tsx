@@ -2,6 +2,7 @@
  * Phase B spec — suggestion card for Cook-tonight lists. Presentation only; scoring is Phase C.
  * "#1 MATCH" badge shows only when isBestMatch. At-risk ingredient dots use urgency colors.
  */
+import { memo } from 'react';
 import { View } from 'react-native';
 import { Text, Card, Chip } from 'react-native-paper';
 import { palette, spacing, radius } from '../../theme';
@@ -31,7 +32,7 @@ const URGENCY_TEXT: Record<string, string> = {
   safe: '#2E7D32',
 };
 
-export function RecipeSuggestionCard({ name, cookTime, atRiskIngredients, atRiskCount, isBestMatch = false, explanation, missingRequired, onPress }: RecipeSuggestionCardProps) {
+export const RecipeSuggestionCard = memo(function RecipeSuggestionCard({ name, cookTime, atRiskIngredients, atRiskCount, isBestMatch = false, explanation, missingRequired, onPress }: RecipeSuggestionCardProps) {
   return (
     <Card mode="outlined" style={{ borderRadius: 16, borderColor: palette.surfaceVariant, marginBottom: 12 }} onPress={onPress} accessibilityRole="button" accessibilityLabel={`Recipe: ${name}`}>
       <Card.Content style={{ gap: spacing.xs }}>
@@ -59,4 +60,4 @@ export function RecipeSuggestionCard({ name, cookTime, atRiskIngredients, atRisk
       </Card.Content>
     </Card>
   );
-}
+});

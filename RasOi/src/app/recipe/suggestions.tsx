@@ -8,7 +8,7 @@
  * never a false success claim, never auto-called, never in the demo path.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ScrollView, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { Text, Appbar, Button, Card } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { palette, spacing } from '../../theme';
@@ -19,6 +19,7 @@ import { useInventoryStore } from '../../stores/inventoryStore';
 import { isGeminiEnabled } from '../../lib/ai/aiConfig';
 import { generateRecipeFromExpiring, geminiBlockReason, geminiCooldownRemainingMs } from '../../lib/ai/geminiService';
 import type { Recipe } from '../../types/recipe';
+import type { ScoredRecipe } from '../../types/engine';
 
 const MUT = '#6B6B60';
 
@@ -29,7 +30,7 @@ export default function SuggestionsScreen() {
   const topScore = suggestedRecipes[0]?.score ?? 0;
 
   // D.6 — optional Gemini extra. Never automatic; only an explicit tap reaches the network.
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollRef = useRef<ComponentRef<typeof FlatList<ScoredRecipe>>>(null);
   const inventoryItems = useInventoryStore((st) => st.items);
   const expiringItems = useMemo(
     () => inventoryItems
@@ -46,6 +47,13 @@ export default function SuggestionsScreen() {
   const geminiEnabled = isGeminiEnabled();
   const blockReason = geminiEnabled ? geminiBlockReason() : null; // re-evaluated on each render
   const cooldownMin = Math.ceil(geminiCooldownRemainingMs() / 60000);
+  // E.6 — stable per-card onPress, rebuilt only when the suggestion list identity changes.
+  const recipePressHandlers = useMemo(() => {
+    const map: Record<string, () => void> = {};
+    for (const r of suggestedRecipes) map[r.slug] = () => router.push(`/recipe/${r.slug}`);
+    return map;
+  }, [suggestedRecipes, router]);
+
   const handleAskAI = useCallback(async () => {
     setAiBusy(true);
     setAiError(null);
@@ -80,29 +88,40 @@ export default function SuggestionsScreen() {
         <Appbar.Content title="Cook Tonight" titleStyle={{ color: palette.onSurface }} />
       </Appbar.Header>
 
-      <ScrollView ref={scrollRef} contentContainerStyle={{ padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl }}>
-        <Text variant="bodyLarge" style={{ color: MUT }}>Recipes that use your expiring items first.</Text>
-        {topScore === 0 ? (
-          <Text variant="bodyMedium" style={{ color: MUT }}>
-            Nothing in your pantry is expiring right now — or your pantry is empty. Recipes shown for inspiration; add items to get matched.
-          </Text>
-        ) : null}
-
-        {suggestedRecipes.map((r, idx) => (
-          <RecipeSuggestionCard
-            key={r.slug}
-            id={idx + 1}
-            name={r.recipeName}
-            cookTime={r.cookTimeMinutes}
-            isBestMatch={idx === 0 && r.score > 0}
-            atRiskIngredients={r.atRiskIngredientsUsed}
-            atRiskCount={r.atRiskIngredientsUsed.length}
-            explanation={r.scoreExplanation}
-            missingRequired={r.missingRequired}
-            onPress={() => router.push(`/recipe/${r.slug}`)}
-          />
-        ))}
-
+        <FlatList
+          ref={scrollRef}
+          data={suggestedRecipes}
+          keyExtractor={(r) => r.slug}
+          initialNumToRender={10}
+          maxToRenderPerBatch={10}
+          windowSize={5}
+          removeClippedSubviews={false}
+          contentContainerStyle={{ padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md }}
+          ListHeaderComponent={
+            <View style={{ gap: spacing.md }}>
+              <Text variant="bodyLarge" style={{ color: MUT }}>Recipes that use your expiring items first.</Text>
+              {topScore === 0 ? (
+                <Text variant="bodyMedium" style={{ color: MUT }}>
+                  Nothing in your pantry is expiring right now — or your pantry is empty. Recipes shown for inspiration; add items to get matched.
+                </Text>
+              ) : null}
+            </View>
+          }
+          renderItem={({ item: r, index: idx }) => (
+            <RecipeSuggestionCard
+              id={idx + 1}
+              name={r.recipeName}
+              cookTime={r.cookTimeMinutes}
+              isBestMatch={idx === 0 && r.score > 0}
+              atRiskIngredients={r.atRiskIngredientsUsed}
+              atRiskCount={r.atRiskIngredientsUsed.length}
+              explanation={r.scoreExplanation}
+              missingRequired={r.missingRequired}
+              onPress={recipePressHandlers[r.slug]}
+            />
+          )}
+          ListFooterComponent={
+            <View style={{ gap: spacing.md }}>
         {/* D.6 — AI recipe card. Hidden entirely unless isGeminiEnabled(). Binding rules:
             never auto-called, never in the demo path, always labelled AI-generated + not verified,
             the 30 curated recipes above are the product and always work offline. */}
@@ -116,7 +135,7 @@ export default function SuggestionsScreen() {
                 <View style={{ gap: spacing.xs, alignSelf: 'stretch' }}>
                   <Text variant="titleMedium" style={{ color: palette.onSurface }}>{aiResult.name}</Text>
                   <Text variant="labelSmall" style={{ color: MUT }}>~{aiResult.timeMin} min · AI-generated · not verified by a chef</Text>
-                  <Text variant="bodySmall" style={{ color: '#1A1A1A' }}>
+                  <Text variant="bodySmall" style={{ color: '#1A1A1A' }} numberOfLines={1} ellipsizeMode="tail">
                     {aiResult.ingredients.map((ing) => `${ing.qty} ${ing.name}`).join(' · ')}
                   </Text>
                   <View style={{ gap: 2 }}>
@@ -143,7 +162,7 @@ export default function SuggestionsScreen() {
                     <View style={{ gap: spacing.xs }}>
                       <Text variant="bodyMedium" style={{ color: '#B3261E' }}>⚠️ Couldn't generate a recipe right now.</Text>
                       <Text variant="bodyMedium" style={{ color: MUT }}>Browse our 30 built-in recipes instead.</Text>
-                      <Button mode="text" compact textColor="#2E7D32" onPress={() => { setAiError(null); scrollRef.current?.scrollTo({ y: 0, animated: true }); }}>
+                      <Button mode="text" compact textColor="#2E7D32" onPress={() => { setAiError(null); scrollRef.current?.scrollToOffset({ offset: 0, animated: true }); }}>
                         Browse Recipes ↑
                       </Button>
                     </View>
@@ -154,10 +173,12 @@ export default function SuggestionsScreen() {
           </Card>
         ) : null}
 
-        <Text variant="labelSmall" style={{ color: MUT }}>
-          30 curated South Indian recipes. AI recipes via Gemini Flash. Recipe quality not verified.
-        </Text>
-      </ScrollView>
+              <Text variant="labelSmall" style={{ color: MUT }}>
+                30 curated South Indian recipes. AI recipes via Gemini Flash. Recipe quality not verified.
+              </Text>
+            </View>
+          }
+        />
 
     </View>
   );
