@@ -3,7 +3,7 @@
 Everything on this page is either a precondition for the demo video, or part of F.10 submission. Work top to bottom. Dates: internal target 9 Dec; absolute 10 Dec 17:00 EST = 11 Dec 03:30 IST.
 
 ## A. Build & install
-- [ ] `docs/manual/01` all green on the exact commit you submit (record sha)
+- [x] Machine gates green on commit `2b38ad8` (7 Dec 2026, Windows/Node v24.6.0): typecheck · verify:phase-c · verify:phase-d · `expo export --platform android` · `expo lint` (0 errors). Device gates below still UNRUN.
 - [ ] Release/preview APK installed on the demo phone; smoke (02) = 9/9
 - [ ] EAS artifact size recorded; README "~22 MB" estimate replaced with real number
 - [ ] `expo export --platform android` exit 0 on the submitted commit
@@ -22,7 +22,7 @@ Everything on this page is either a precondition for the demo video, or part of 
 - [ ] Demo video ≤ 2:00 recorded per `F1-demo-video-script-draft.md` (airplane mode visible; no banned phrases; H.264 1080p; uploaded somewhere that streams — Devpost video or YouTube unlisted)
 - [ ] FWIR 2024 line verified & inserted: "UNEP Food Waste Index Report 2024: ≈78.2 Mt household food waste in India (2022), 55 kg/capita/yr, medium confidence" — with citation, not paraphrase-as-fact
 - [ ] One real personal beat for the story §1 (your kitchen, your interview) — never invented
-- [ ] Repo pushed public (or shared judge access) — license call confirmed (LICENSE = MIT currently; Apache-2.0 only if you deliberately switch)
+- [x] Repo pushed public — `https://github.com/bhuwanb23/RasOi.git` (`main`, public) · MIT finalized 7 Dec 2026 (root `LICENSE` + `RasOi/LICENSE`; GitHub now detects MIT) · commit `2b38ad8`
 - [ ] `README.md` screenshots section + APK link updated to reality
 
 ## D. Submission mechanics (F.10 — you, on Devpost)
