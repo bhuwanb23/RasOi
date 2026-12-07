@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/rasoi-wordmark.png" alt="RasOi — your kitchen, less waste" width="520">
+  <img src="RasOi/docs/rasoi-wordmark.png" alt="RasOi — your kitchen, less waste" width="520">
 </p>
 
 # RasOi (working title)

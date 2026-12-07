@@ -451,3 +451,17 @@ This log separates the user's instructions, completed desk research and unvalida
 - **Deleted unreferenced template boilerplate** (git history preserves it): react-logo*, logo-glow, expo-badge*, expo-logo, tutorial-web, assets/images/tabIcons/, assets/expo.icon/. Zero code/config references existed (grepped).
 - **No Tamil glyphs baked into rasters** (no Tamil-capable font in this environment; ரசோய் in README/app text renders with system fonts/browser). **No screenshots** exist — those need the release build on the phone; none were fabricated.
 - Local-only tag `v1.0.0-hackathon` MOVED to 187c8bc (handoff pointer; never pushed). Not done (user-only): screenshots, F.2/F.3 record/edit, F.4 final claims pass, F.5 GitHub push (license call!), F.8–F.10. ரசோய் review + E.7 device run still outstanding.
+
+## latest, 33 — Technical diagram set (FIG 01–16) committed
+
+**Date:** 2026-12-04 · **Commit:** `7ecbb3a` (tag `v1.0.0-hackathon` moved 187c8bc → 7ecbb3a) · **Scope:** docs only + generator script; zero app-code changes.
+
+**What landed.** 16 architecture-class figures in `docs/diagrams/` (SVG masters + PNG rasters), produced by `scripts/generate-diagrams.py` (python3 + cairosvg 2.9.1; DejaVu Sans; A.5 palette; every figure footers its source file(s); regeneration is one command):
+
+01 system context · 02 module topology · 03 ERD (9 tables, 6 indexes) · 04 migration ladder v1→v7 · 05 outcome-write transaction sequence · 06 type-to-add insert sequence · 07 shelf-life decision flow (unknown→unknown→grey) · 08 deterministic recipe scoring (+10/+5/+2/+0.5 +3 match −8 missing −15 recent; clamp ≥0; tie-break id) · 09 impact math contract (tossed/partial = 0; co2eLow ALWAYS 0.0) · 10 notification pipeline (≤1/day, no guilt, snoozed excluded; delivery UNVERIFIED) · 11 cook-logging sequence (history never blocked by pantry) · 12 state vs persistence (Zustand/MMKV/SQLite) · 13 failure & rollback matrix (named visible outcome per failure) · 14 release pipeline · 15 AI gate (aiConfig all-OFF; writes nothing; no persistence by design) · 16 cold start + audited seed (SEED_VERSION=3, meta audit).
+
+`docs/diagrams/INDEX.md` links all 16 with "what it proves" + source. README Architecture section now embeds the set summary + FIG-02 module topology.
+
+**Honesty notes.** Figures describe merged behaviour on master; device-only claims (notifications, perf) labelled UNVERIFIED. No Tamil glyphs baked into rasters (no system Tamil font — tofu avoided). No invented metrics. `scripts/generate-diagrams.py` is committed so Devpost judges can regenerate everything.
+
+**Still user/device-gated (unchanged):** license call (MIT assumed), push, physical-device tests (E7 doc), screenshots (still none — README says so), F.1/F.2/F.4/F.9/F.10, Devpost submit 11 Dec 03:30 IST. Internal target 9 Dec.
