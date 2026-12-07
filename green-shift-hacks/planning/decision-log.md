@@ -465,3 +465,21 @@ This log separates the user's instructions, completed desk research and unvalida
 **Honesty notes.** Figures describe merged behaviour on master; device-only claims (notifications, perf) labelled UNVERIFIED. No Tamil glyphs baked into rasters (no system Tamil font — tofu avoided). No invented metrics. `scripts/generate-diagrams.py` is committed so Devpost judges can regenerate everything.
 
 **Still user/device-gated (unchanged):** license call (MIT assumed), push, physical-device tests (E7 doc), screenshots (still none — README says so), F.1/F.2/F.4/F.9/F.10, Devpost submit 11 Dec 03:30 IST. Internal target 9 Dec.
+
+## 7 Dec 2026 (latest, 34) — Green Shift Hacks validation vs live page + docs/manual program; machine gates re-verified
+
+**Scope:** user asked to validate the whole idea against the live Devpost page, find what's missing, create `docs/manual/` with everything in detail, and complete the missing parts from our side.
+
+**Hackathon facts (fetched live 7 Dec 2026):** online, students only, teams ≤4, $125 grand prize, single published judging criterion = **Environmental Impact** ("How clearly the project reduces waste, emissions, resource use, or environmental harm"); requirements = working prototype + clear sustainability goal + complete Devpost page (story, team members, demo video **or walkthrough**, source code or clear build instructions) + explanation (problem/users/approach/benefit/tools/limitations) + data you have permission to share; submissions opened 18 Oct, **deadline 10 Dec 2026 17:00 EST = 11 Dec 03:30 IST**; winners 16 Dec 2026 17:00 EST. Verdict in `docs/manual/00-hackathon-compliance.md`: **theme fit is direct (food/waste explicitly in scope); originality window OK (all code 4–7 Dec, event opened 18 Oct); eligibility (student status/team) must be confirmed by user — cannot be verified from the workspace.**
+
+**docs/manual/ created (commit 50fbf3c; 15 files):** compliance matrix + disqualifying-risk audit · environment/EAS build/install (APK needs user EAS login) · 5-min smoke · detailed device-test procedures for the E7 Tests 1–9 · performance measurement P.1–P.10 with adb/dumpsys/meminfo · accessibility + reduced motion + haptics (TalkBack, font-largest, Remove-animations contract) · notification manual tests via `dumpsys notification` (delivery still UNVERIFIED) · failure-injection FI-1..12 · post-fix regression minimum set · defect template + known-issue register KI-01..08 · release-readiness checklist · judging-criterion evidence map (claims allowed vs banned) · field-by-field Devpost form with F.4 corrections (RN 0.88.1, user_version=7, no tracks exist, verified harness outputs).
+
+**Verified external fact:** FWIR 2024 India household food waste ≈ **78.2 Mt (2022), 55 kg/capita/yr, medium confidence** — carried into F1 script and F4 story as a cited line (previous token was "insert or delete"). NABCONS NOT verified — marked as such; do not cite without checking the source.
+
+**Machine gates re-run 7 Dec 2026 (fresh `npm install --legacy-peer-deps`, 1,036 pkgs; 22 audit findings — 17 mod / 3 high — noted as dev-deps, do NOT force-fix):** `tsc --noEmit` clean · verify:phase-c **ALL GREEN** · verify:phase-d **ALL GREEN** · `expo export --platform android` **exit 0** (android bundle 5.7 MB — supersedes README's ~22 MB estimate once the EAS build prints its artifact size).
+
+**F1/F4 drafts updated** (planning workspace): FWIR line inserted; stale facts fixed; F.4 ship-blocker #2 (FWIR token) closed; remaining blockers are user-only (repo/video links, one real personal beat, license call, E7 device run before §2/§4 phrasing is final).
+
+**README** links `docs/manual/` next to the diagram set. Tag `v1.0.0-hackathon` → 50fbf3c.
+
+**Still user/device-gated (unchanged):** license call (MIT stands) · GitHub public push · EAS build + APK · E7 device run + perf numbers · screenshots (README still says none) · F.1/F.2 record · F.4 final pass · F.9 grep · **F.10 SUBMIT before 11 Dec 03:30 IST.** Nothing in this pass closes any of those.
