@@ -6,10 +6,9 @@
  * Persistence IS live since Phase C: the B.5 screen calls inventoryStore.logOutcome /
  * undoOutcome (idempotent, execution-verified). This component stays presentation-only.
  */
-import { View, Animated } from 'react-native';
+import { View, Animated, Pressable } from 'react-native';
 import { Text, Portal, Modal, Snackbar } from 'react-native-paper';
-import { Pressable } from 'react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { haptics } from '../../lib/utils/haptics';
 import { spacing, radius } from '../../theme';
@@ -41,14 +40,16 @@ export function OutcomeLogger({ visible, itemName, estValueInr, onDismiss, onOut
   const [lastOutcome, setLastOutcome] = useState<'used' | 'frozen' | 'tossed' | null>(null);
   const reducedMotion = useReducedMotion();
   // E.2 — ✅ scale-up on the confirmation snackbar (spring, native driver). Reduced motion → static.
-  const celebrate = useRef(new Animated.Value(1)).current;
+  // Stable animation object via useMemo — no ref read during render (React Compiler rule).
+  const celebrate = useMemo(() => new Animated.Value(1), []);
   useEffect(() => {
     if (lastOutcome !== 'used' || reducedMotion) { celebrate.setValue(1); return; }
     celebrate.setValue(0.5);
     Animated.spring(celebrate, { toValue: 1, friction: 4, tension: 200, useNativeDriver: true }).start();
   }, [lastOutcome, reducedMotion, celebrate]);
 
-  // Reset the transient snackbar whenever the sheet is re-opened
+  // Reset the transient snackbar whenever the sheet is re-opened (controlled-form reset on open, not a derived render value).
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- reset per-sheet local state on open; the effect is the only correct trigger.
   useEffect(() => { if (visible) setLastOutcome(null); }, [visible]);
 
   const press = (cell: (typeof CELLS)[number]) => {

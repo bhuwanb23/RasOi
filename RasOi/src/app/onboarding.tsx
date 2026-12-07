@@ -5,13 +5,13 @@
  * framing removed. "ரசோய்"-style Tamil branding stays out of this file by design.
  * Shown only while appStore.hasOnboarded === false; never re-shown after completion/skip.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, ScrollView, useWindowDimensions, Animated, BackHandler } from 'react-native';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { Text, Button } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../stores/appStore';
-import { spacing, palette } from '../theme';
+import { spacing } from '../theme';
 
 const COLOR_TEXT = '#1A1A1A';
 const COLOR_MUTED = '#6B6B60';
@@ -21,7 +21,9 @@ const COLOR_DOT_OFF = '#C8E6C9';
 /** E.2 — the active dot eases into its pill; inactive dots shrink back. Reduced motion → instant. */
 function Dot({ active }: { active: boolean }) {
   const reducedMotion = useReducedMotion();
-  const w = useRef(new Animated.Value(active ? 18 : 8)).current;
+  // Stable Animated.Value via useMemo — no ref read during render (React Compiler rule).
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- initial width only; adding `active` would recreate the animation object on every dot toggle.
+  const w = useMemo(() => new Animated.Value(active ? 18 : 8), []);
   useEffect(() => {
     const target = active ? 18 : 8;
     if (reducedMotion) { w.setValue(target); return; }

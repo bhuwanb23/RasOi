@@ -483,3 +483,20 @@ This log separates the user's instructions, completed desk research and unvalida
 **README** links `docs/manual/` next to the diagram set. Tag `v1.0.0-hackathon` → 50fbf3c.
 
 **Still user/device-gated (unchanged):** license call (MIT stands) · GitHub public push · EAS build + APK · E7 device run + perf numbers · screenshots (README still says none) · F.1/F.2 record · F.4 final pass · F.9 grep · **F.10 SUBMIT before 11 Dec 03:30 IST.** Nothing in this pass closes any of those.
+
+## 7 Dec 2026 (latest, 35) — Windows handoff: MIT finalized, three real gate bugs fixed, EAS blocked on auth
+
+**User decisions this pass:** keep **MIT**, add a copy of the same license at the **repo root** so GitHub detects it; push the repo public; user will run the physical-device program and paste results back for recording.
+
+**Repo reality corrected:** the workspace root is `D:/projects/apps/rasoi` (not `RasOi/`), and a remote **already exists** — `https://github.com/bhuwanb23/RasOi.git`, already **public** (`main`), local was 1 commit ahead. `docs/manual/00` and `/01` corrected accordingly (clone URL, app lives in `RasOi/`, Node ≥ 22.13). Secret-like-pattern scan of tracked files: **0 hits**. `LICENSE` copied to repo root; both READMEs now say MIT finalized 7 Dec 2026.
+
+**Three genuine bugs found by re-running gates on this machine (all fixed):**
+1. `tsc --noEmit` failed on 14 dead files that the decision log claimed had been deleted (`components/dashboard/*`, `ExpiryBadge`, `InventoryList`, scan `CameraView`/`ConfidenceBadge`/`DetectedItemCard`/`ScanOverlay`, 4 early hooks). They were tracked in this clone; all unreferenced (verified by repo-wide grep). Removed (commit `7771a6d`).
+2. `npm run verify:phase-c|d` were **POSIX-only** — inline `--compiler-options '{...}'` lost its double quotes under Windows PowerShell/cmd and ts-node threw `SyntaxError: Unexpected token ''`. Added `scripts/tsconfig.verify.json` and changed both scripts to `ts-node --project …`; both harnesses ALL GREEN again.
+3. `npm run lint` had no ESLint config; `expo lint` auto-install failed on the known peer conflict (needs `--legacy-peer-deps`). Added `eslint.config.js` (SDK 58 flat config) + `eslint@^9`/`eslint-config-expo@~58.0.4` devDeps installed with `--legacy-peer-deps`. First run surfaced **50 errors**; fixed surgically (stable `Animated.Value` via `useMemo` instead of `.current` reads in render, derived instant path in `AnimatedNumber`, one refresh path in tabs layout, malformed eslint directive, JSX/entity copy fixes, targeted documented suppressions only where RN color/form-reset semantics require effects). Final: **0 errors**, 19 style warnings.
+
+**Verified (7 Dec 2026, Windows, Node v24.6.0, npm 11.5.1, fresh `npm install --legacy-peer-deps` = 1,054 pkgs):** `tsc --noEmit` exit 0 · verify:phase-c ALL GREEN · verify:phase-d ALL GREEN · `expo export --platform android` exit 0 (5.7 MB hbc) · `expo lint` 0 errors. 22 npm audit findings unchanged (dev deps; do not `npm audit fix --force`).
+
+**EAS:** `npx eas build --platform android --profile production --non-interactive` → *"An Expo user account is required… log in with eas login or set EXPO_TOKEN"*. `eas whoami` = not logged in; `~/.expo/state.json` has no auth; no `EXPO_TOKEN`. **No APK exists.** User must authenticate before any build; Expo Simulators / remote emulator testing also needs that auth.
+
+**NOT done and NOT claimed:** no device, no smoke/E7/perf/accessibility/notification/failure-injection results; no screenshots; no video. Notification delivery, cold start, 60 fps, haptics and UNDO timing remain UNVERIFIED. If E7 cannot be run, the honest fallback is a **walkthrough** (explicitly allowed by Devpost) plus unabridged Limitations — never a rosy device claim.

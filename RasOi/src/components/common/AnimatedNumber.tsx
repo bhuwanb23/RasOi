@@ -19,13 +19,12 @@ export interface AnimatedNumberProps {
 export function AnimatedNumber({ value, format, style, duration = 500 }: AnimatedNumberProps) {
   const reducedMotion = useReducedMotion();
   const fmt = format ?? ((n: number) => String(Math.round(n)));
-  const [display, setDisplay] = useState<number>(() => (reducedMotion ? value : 0));
+  // Instant paths are derived, not written from an effect — no cascading render (React Compiler rule).
+  const instant = reducedMotion || duration <= 0 || !Number.isFinite(value);
+  const [display, setDisplay] = useState<number>(() => (instant ? value : 0));
 
   useEffect(() => {
-    if (reducedMotion || duration <= 0 || !Number.isFinite(value)) {
-      setDisplay(value);
-      return;
-    }
+    if (instant) return;
     let raf = 0;
     let start: number | null = null;
     const tick = (t: number) => {
@@ -37,7 +36,7 @@ export function AnimatedNumber({ value, format, style, duration = 500 }: Animate
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [value, reducedMotion, duration]);
+  }, [instant, value, duration]);
 
-  return <Text style={style}>{fmt(display)}</Text>;
+  return <Text style={style}>{fmt(instant ? value : display)}</Text>;
 }

@@ -5,7 +5,7 @@
 import { memo } from 'react';
 import { View } from 'react-native';
 import { Text, Card, Chip } from 'react-native-paper';
-import { palette, spacing, radius } from '../../theme';
+import { palette, spacing } from '../../theme';
 
 export interface AtRiskIngredient {
   name: string;

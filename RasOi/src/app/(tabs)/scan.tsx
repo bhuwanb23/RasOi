@@ -17,6 +17,7 @@ export default function ScanScreen() {
   // vision-camera modules until the Phase D spike proves them on-device.
   try {
     const CameraVariant = require('../../components/scan/CameraVariant').default;
+    // eslint-disable-next-line react-hooks/error-boundaries -- try/catch guards only the lazy module require; component errors are caught by the root ErrorBoundary. This branch is unreachable while isMirageEnabled() is false.
     return <CameraVariant />;
   } catch {
     return (

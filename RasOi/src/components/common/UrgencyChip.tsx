@@ -7,7 +7,7 @@
  */
 import { Animated, StyleSheet } from 'react-native';
 import { Text } from 'react-native-paper';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getUrgency } from '../../lib/engines/shelfLife';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
@@ -39,8 +39,10 @@ export function UrgencyChip({ daysLeft, size = 'md' }: UrgencyChipProps) {
   const reducedMotion = useReducedMotion();
   const fromRef = useRef(tone.bg);
   const [fromColor, setFromColor] = useState(tone.bg);
-  const anim = useRef(new Animated.Value(1)).current;
+  // Stable Animated.Value via useMemo — no ref read during render (React Compiler rule).
+  const anim = useMemo(() => new Animated.Value(1), []);
 
+  /* eslint-disable react-hooks/set-state-in-effect -- E.2 color cross-fade: the previous tone must be committed before the JS-thread color interpolation runs; RN cannot animate color natively. */
   useEffect(() => {
     if (fromRef.current === tone.bg) return;
     const from = fromRef.current;
@@ -50,6 +52,7 @@ export function UrgencyChip({ daysLeft, size = 'md' }: UrgencyChipProps) {
     anim.setValue(0);
     Animated.timing(anim, { toValue: 1, duration: 200, useNativeDriver: false }).start(); // documented: colors are JS-thread
   }, [tone.bg, reducedMotion, anim]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const bg = anim.interpolate({ inputRange: [0, 1], outputRange: [fromColor, tone.bg] });
   const padH = size === 'sm' ? 10 : 12;

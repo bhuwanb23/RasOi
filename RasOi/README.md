@@ -235,4 +235,4 @@ Estimates, not measurements; global-mean factors (not India-specific); no valida
 **None committed yet — they come from the release build on Day 4/5 (see `docs/E7-physical-test.md`).** The checklist asks for 4–6: onboarding · type-to-add · pantry (Use today) · cook tonight · impact · settings. No fabricated screenshots will be added.
 
 ## License
-MIT (holder: RasOi contributors). Final choice before submission is the team's.
+MIT (holder: RasOi contributors) — finalized 7 Dec 2026. The same MIT text is committed at the repo root (`LICENSE`) and at `RasOi/LICENSE`.

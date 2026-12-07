@@ -13,7 +13,7 @@
  */
 import { useState } from 'react';
 import { ScrollView, View, Image } from 'react-native';
-import { Text, Button, Appbar, Portal, Modal, SegmentedButtons, IconButton, Snackbar, Menu, Divider } from 'react-native-paper';
+import { Text, Button, Appbar, Portal, Modal, SegmentedButtons, IconButton, Snackbar, Menu } from 'react-native-paper';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScanResultItem } from '../components/scan/ScanResultItem';
 import { EmptyState } from '../components/common/EmptyState';
@@ -84,17 +84,18 @@ function toStoredQuantity(quantity: number, unit: string, matchedUnit: string | 
 
 const MUT = '#6B6B60';
 
+// C.1 estimate for parsed detections — storage-aware, user's global caution applied. Freezer fallback mirrors saveEdit.
+function seedShelfLifeInit(name: string, storage: StorageClass): number | null {
+  const f = FOOD_ITEMS.find((i) => i.name.toLowerCase() === name.toLowerCase());
+  if (!f) return null;
+  const r = calculateShelfLife({ foodItem: f, storageMethod: storage, addedDate: todayISO(), userReduceDays: useAppStore.getState().defaultReduceDays });
+  return r.baseShelfLifeDays == null ? null : r.shelfLifeDays;
+}
+
 export default function ScanResultsScreen() {
   const router = useRouter();
   const { imageUri, detections } = useLocalSearchParams<{ imageUri?: string; detections?: string }>();
   const [items, setItems] = useState<ScanResult[]>(() => parseDetections(detections).map((i) => ({ ...i, shelfLife: seedShelfLifeInit(i.name, i.storage) })));
-  // C.1 estimate for parsed detections — storage-aware, user's global caution applied. Freezer fallback mirrors saveEdit.
-  function seedShelfLifeInit(name: string, storage: StorageClass): number | null {
-    const f = FOOD_ITEMS.find((i) => i.name.toLowerCase() === name.toLowerCase());
-    if (!f) return null;
-    const r = calculateShelfLife({ foodItem: f, storageMethod: storage, addedDate: todayISO(), userReduceDays: useAppStore.getState().defaultReduceDays });
-    return r.baseShelfLifeDays == null ? null : r.shelfLifeDays;
-  }
   const [editId, setEditId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [snackVisible, setSnackVisible] = useState(false);

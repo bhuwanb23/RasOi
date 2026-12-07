@@ -15,7 +15,7 @@
  * iOS Info.plist MANUALLY if the Phase D spike passes.
  * Phase E.2: capture pulse ring + shutter flash (reduced-motion aware). Still spike-gated — never runs in the default build.
  */
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState, useEffect, useMemo } from 'react';
 import { View, Linking, Image, ActivityIndicator, Animated } from 'react-native';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { haptics } from '../../lib/utils/haptics';
@@ -40,8 +40,9 @@ export default function CameraVariant() {
   const photoOutput = usePhotoOutput();
   const reducedMotion = useReducedMotion();
   // E.2 — capture pulse + shutter flash (both native-driver; reduced motion → static/off)
-  const pulse = useRef(new Animated.Value(1)).current;
-  const flash = useRef(new Animated.Value(0)).current;
+  // Stable animation objects via useMemo — no ref read during render (React Compiler rule).
+  const pulse = useMemo(() => new Animated.Value(1), []);
+  const flash = useMemo(() => new Animated.Value(0), []);
   useEffect(() => {
     if (reducedMotion || phase !== 'viewfinder') return;
     const loop = Animated.loop(

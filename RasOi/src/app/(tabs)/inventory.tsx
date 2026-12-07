@@ -12,7 +12,7 @@
  * Madurai framing removed — estimates are storage-class defaults, not location-adjusted.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, SectionList, View, Pressable, Animated, Easing } from 'react-native';
+import { ScrollView, SectionList, View, Animated, Easing } from 'react-native';
 import { Text, Appbar, SegmentedButtons, Searchbar, Snackbar, Button, Portal, Modal, IconButton } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { palette, spacing, radius } from '../../theme';
@@ -22,6 +22,12 @@ import { OutcomeLogger } from '../../components/inventory/OutcomeLogger';
 import { useInventoryStore } from '../../stores/inventoryStore';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { haptics } from '../../lib/utils/haptics';
+import { daysBetween, todayISO } from '../../lib/utils/dateHelpers';
+import { foodIcon } from '../../lib/utils/foodIcons';
+import type { StorageClass } from '../../types/food';
+import type { OutcomeKind } from '../../types/inventory';
+import type { InventoryItemWithDays } from '../../lib/database/queries';
+import { formatRupees } from '../../lib/utils/formatters';
 
 /**
  * E.2 — per-row animator. Enter: if this row is the one just added (inventoryStore.lastAddedId),
@@ -37,7 +43,9 @@ function RowAnimator({ itemId, exitingId, exitAnim, entering, onEnterDone, child
   children: React.ReactNode;
 }) {
   const reducedMotion = useReducedMotion();
-  const enterAnim = useRef(new Animated.Value(entering ? 0 : 1)).current;
+  // Stable animation object via useMemo — no ref read during render (React Compiler rule).
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only initial value; recreating on `entering` change would restart the animation.
+  const enterAnim = useMemo(() => new Animated.Value(entering ? 0 : 1), []);
   useEffect(() => {
     if (!entering) return;
     if (reducedMotion) { enterAnim.setValue(1); onEnterDone(); return; }
@@ -58,12 +66,6 @@ function RowAnimator({ itemId, exitingId, exitAnim, entering, onEnterDone, child
     </Animated.View>
   );
 }
-import { daysBetween, todayISO } from '../../lib/utils/dateHelpers';
-import { foodIcon } from '../../lib/utils/foodIcons';
-import type { StorageClass } from '../../types/food';
-import type { OutcomeKind } from '../../types/inventory';
-import type { InventoryItemWithDays } from '../../lib/database/queries';
-import { formatRupees } from '../../lib/utils/formatters';
 
 const MUT = '#6B6B60';
 const FILTERS = [
@@ -121,7 +123,7 @@ export default function InventoryScreen() {
   // actions on the right) ONLY for outcomes that remove the item from the active list
   // (used / tossed). frozen / still_have / partial_used stay in the list — no animation.
   const [exitingId, setExitingId] = useState<number | null>(null);
-  const exitAnim = useRef(new Animated.Value(0)).current;
+  const exitAnim = useMemo(() => new Animated.Value(0), []);
   const exitPending = useRef<{ item: InventoryItemWithDays; kind: OutcomeKind; source: 'row' | 'sheet' } | null>(null);
   const today = todayISO();
   useEffect(() => () => useInventoryStore.getState().clearLastAdded(), []);
@@ -195,7 +197,7 @@ export default function InventoryScreen() {
       setExitingId(null);
       if (pending) finalizeOutcome(pending.item, pending.kind, pending.source);
     });
-  }, [reducedMotion, finalizeOutcome]);
+  }, [reducedMotion, finalizeOutcome, exitAnim]);
 
   // E.6 — stable per-row callbacks, rebuilt only when handleOutcome changes.
   // (Rows still close over their own item for onPress; memoization of the row is the win.)
@@ -212,7 +214,6 @@ export default function InventoryScreen() {
       }
     }
     return map;
-    // eslint-disable-next-line react-hooks/exhaustive-deps — openEdit/setRemoveFor are stable state setters
   }, [listSections, handleOutcome]);
 
   const openEdit = (item: InventoryItemWithDays) => {

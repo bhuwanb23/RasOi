@@ -36,7 +36,7 @@
 | Project story | Draft, 10 sections, honesty-tagged | `green-shift-hacks/planning/F4-devpost-story-draft.md` |
 | All team members | **Missing — user must list** | Unknown from workspace; cannot be invented |
 | Demo video or walkthrough | **Missing — needs device recording** | Script `F1-demo-video-script-draft.md`; ≤2:00; airplane mode visible |
-| Source code or clear build instructions | Repo exists locally, **no remote** | LICENSE MIT present; `npm install --legacy-peer-deps` documented; push gated on user decision (public + license call) |
+| Source code or clear build instructions | **Public repo live** | `https://github.com/bhuwanb23/RasOi.git` (public, `main`); MIT at repo root (`LICENSE`) and `RasOi/LICENSE`; build instructions in README and `docs/manual/01` |
 | Problem / users / approach / benefit / tools / limitations | All present in draft + README | Missing only the FWIR token → now verified: **UNEP FWIR 2024: ≈78.2 Mt household food waste in India (2022), 55 kg/capita/yr, medium confidence** |
 | Data permission | OK | OWID CC BY (credited); Poore & Nemecek via OWID; FWIR cite-only; seed data is in-project estimates labelled `(est.)`; ரசோய் recipes are original ("RasOi curated recipe" label) |
 | Credit open-source tools | OK | Stack listed in story §8 |

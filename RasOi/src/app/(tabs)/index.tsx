@@ -143,7 +143,7 @@ export default function HomeScreen() {
             ) : (
               <>
                 <Text variant="titleMedium" style={{ color: COLOR_TEXT }}>Nothing to match yet</Text>
-                <Text variant="bodyMedium" style={{ color: COLOR_MUTED }}>Add what's in your kitchen and RasOi will suggest what to cook first. Even one item helps.</Text>
+                <Text variant="bodyMedium" style={{ color: COLOR_MUTED }}>Add what&apos;s in your kitchen and RasOi will suggest what to cook first. Even one item helps.</Text>
                 <Button mode="outlined" textColor="#2E7D32" style={{ borderColor: '#2E7D32', alignSelf: 'flex-start' }} onPress={() => router.push('/manual-add')}>Add Items →</Button>
               </>
             )}

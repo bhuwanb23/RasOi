@@ -155,12 +155,12 @@ export default function SuggestionsScreen() {
                   </Button>
                   {blockReason === 'cooldown' ? <Text variant="labelSmall" style={{ color: MUT }}>Try again in {cooldownMin} min</Text> : null}
                   {blockReason === 'session-cap' ? <Text variant="labelSmall" style={{ color: MUT }}>Session limit reached (3). The built-in recipes above still work.</Text> : null}
-                  {blockReason === 'daily-cap' ? <Text variant="labelSmall" style={{ color: MUT }}>Today's limit reached. The built-in recipes above still work.</Text> : null}
+                  {blockReason === 'daily-cap' ? <Text variant="labelSmall" style={{ color: MUT }}>Today&apos;s limit reached. The built-in recipes above still work.</Text> : null}
                   {blockReason === 'no-key' ? <Text variant="labelSmall" style={{ color: MUT }}>Needs a configured Gemini API key. The built-in recipes above still work.</Text> : null}
                   {blockReason === null && expiringItems.length === 0 ? <Text variant="labelSmall" style={{ color: MUT }}>Nothing expiring soon — add items first.</Text> : null}
                   {aiError ? (
                     <View style={{ gap: spacing.xs }}>
-                      <Text variant="bodyMedium" style={{ color: '#B3261E' }}>⚠️ Couldn't generate a recipe right now.</Text>
+                      <Text variant="bodyMedium" style={{ color: '#B3261E' }}>⚠️ Couldn&apos;t generate a recipe right now.</Text>
                       <Text variant="bodyMedium" style={{ color: MUT }}>Browse our 30 built-in recipes instead.</Text>
                       <Button mode="text" compact textColor="#2E7D32" onPress={() => { setAiError(null); scrollRef.current?.scrollToOffset({ offset: 0, animated: true }); }}>
                         Browse Recipes ↑

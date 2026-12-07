@@ -4,7 +4,7 @@
  * Rule from spec: anything under ~300 ms gets NO loading UI — use this only for
  * screens that genuinely populate slowly. Never render a skeleton "just in case".
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Animated, type ViewStyle, type StyleProp } from 'react-native';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
@@ -21,7 +21,8 @@ const PULSE_HALF_CYCLE_MS = 750; // 1.5 s full cycle
 
 export function Skeleton({ width, height, borderRadius = 4, style }: SkeletonProps) {
   const reducedMotion = useReducedMotion();
-  const pulse = useRef(new Animated.Value(PULSE_LOW)).current;
+  // Animated.Value is a stable animation object, not a render snapshot — useMemo avoids reading a ref during render.
+  const pulse = useMemo(() => new Animated.Value(PULSE_LOW), []);
 
   useEffect(() => {
     if (reducedMotion) {

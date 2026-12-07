@@ -6,6 +6,7 @@
     "@expo/ui": "~58.1.0",
     "@expo/vector-icons": "^15.0.2",
     "@google/generative-ai": "^0.24.1",
+    "cactus-react-native": "^1.13.1",
     "expo": "~58.1.1",
     "expo-background-fetch": "~58.0.14",
     "expo-constants": "~58.0.16",
@@ -40,14 +41,15 @@
     "react-native-vision-camera": "^5.2.5",
     "react-native-web": "~0.21.4",
     "react-native-worklets": "0.13.0",
-    "zustand": "^5.1.0",
-    "cactus-react-native": "^1.13.1"
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
     "@types/react": "~19.3.0",
     "better-sqlite3": "^12.11.1",
     "eas-cli": "^28.2.0",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~58.0.4",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -58,8 +60,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "verify:phase-c": "npx ts-node --compiler-options '{\"module\":\"CommonJS\",\"target\":\"ES2020\",\"esModuleInterop\":true,\"strict\":false}' scripts/verify-phase-c.ts",
-    "verify:phase-d": "npx ts-node --compiler-options '{\"module\":\"CommonJS\",\"target\":\"ES2020\",\"esModuleInterop\":true,\"strict\":false}' scripts/spike-d-check.ts"
+    "verify:phase-c": "ts-node --project scripts/tsconfig.verify.json scripts/verify-phase-c.ts",
+    "verify:phase-d": "ts-node --project scripts/tsconfig.verify.json scripts/spike-d-check.ts"
   },
   "private": true
 }

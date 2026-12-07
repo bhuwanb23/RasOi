@@ -12,10 +12,9 @@ import { rasOiTheme } from '../theme';
 import { ErrorFallback } from '../components/common/ErrorFallback';
 import { migrateAndSeed } from '../lib/database/migrations';
 import { registerInventoryDb, useInventoryStore } from '../stores/inventoryStore';
-import { registerRecipeDb, registerInventoryRefresh } from '../stores/recipeStore';
+import { registerRecipeDb, registerInventoryRefresh, useRecipeStore } from '../stores/recipeStore';
 import { registerGeminiDb } from '../lib/ai/geminiService';
 import { registerImpactDb, useImpactStore } from '../stores/impactStore';
-import { useRecipeStore } from '../stores/recipeStore';
 import { registerNotificationDb, registerNotificationTask, refreshNotificationSchedules, cleanupMutes } from '../lib/engines/notificationScheduler';
 
 /** E.1 — the splash IS the cold-start loading state (init takes 500–1500 ms; first-launch seed 1–3 s).

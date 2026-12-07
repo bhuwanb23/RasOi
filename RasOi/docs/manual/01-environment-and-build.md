@@ -5,14 +5,14 @@
 ## 1.1 Repo state (must be exactly this)
 
 ```bash
-git clone <repo-url> rasoi && cd rasoi
-git log -1   # expect 7ecbb3a (or newer) on master
+git clone https://github.com/bhuwanb23/RasOi.git rasoi && cd rasoi/RasOi   # npm project lives in the RasOi/ subfolder
+git log -1   # record the SHA you actually test (branch: main)
 git status   # expect: clean
 ```
 
 ## 1.2 Node + deps
 
-Node 20 LTS (verified `v20.20.2`). **Plain `npm install` fails on Expo SDK 58 peer resolution — use:**
+Node ≥ 22.13.0 (SDK 58 requirement; verified here on `v24.6.0`; v20 only warns). **Plain `npm install` fails on Expo SDK 58 peer resolution — use:**
 
 ```bash
 npm install --legacy-peer-deps

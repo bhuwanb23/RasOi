@@ -94,14 +94,14 @@ export default function SettingsScreen() {
         <View style={{ paddingHorizontal: spacing.md, gap: spacing.sm }}>
           <Text variant="labelLarge" style={SECTION_LABEL}>CO₂e emission factors</Text>
           <Text variant="bodyMedium" style={{ color: '#1A1A1A' }}>
-            Poore, J. & Nemecek, T. (2018). “Reducing food's environmental impacts through producers and consumers.” Science, 360(6392), 987–992.{'\n\n'}
+            Poore, J. & Nemecek, T. (2018). “Reducing food&apos;s environmental impacts through producers and consumers.” Science, 360(6392), 987–992.{'\n\n'}
             Accessed via Our World in Data (CC BY). Global averages, cradle-to-retail. Not India-specific. Where the checked extract has no category, the estimate is shown as absent — never guessed.
           </Text>
 
           <Text variant="labelLarge" style={SECTION_LABEL}>Shelf-life estimates</Text>
           <Text variant="bodyMedium" style={{ color: '#1A1A1A' }}>
             Based on FSSAI general guidance and common storage references. No seasonal adjustment is applied automatically — seasonal factors lack reliable published data for Indian household conditions. You can optionally reduce shelf-life estimates by 1–2 days in Settings if you want to be more cautious in hot or humid weather. Conservative estimates, not food safety guarantees.{'\n\n'}
-            Five items carry an optional storage-tip multiplier (×1.1–1.5: coriander, curry leaves, green chili, ginger, milk). It applies only when you tick "Applied tip" on that item — it is a rough kitchen heuristic, not a published measurement, and is disclosed wherever used.
+            Five items carry an optional storage-tip multiplier (×1.1–1.5: coriander, curry leaves, green chili, ginger, milk). It applies only when you tick &quot;Applied tip&quot; on that item — it is a rough kitchen heuristic, not a published measurement, and is disclosed wherever used.
           </Text>
 
           <Text variant="labelLarge" style={SECTION_LABEL}>Market prices</Text>

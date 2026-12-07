@@ -11,9 +11,8 @@
  * Persistence is Phase C; nothing writes here yet.
  */
 import { useEffect, useState } from 'react';
-import { View, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
 import { Text, Button, Portal, Modal, SegmentedButtons, IconButton, Checkbox } from 'react-native-paper';
-import { Pressable } from 'react-native';
 import { palette, spacing, radius } from '../../theme';
 import { TAMIL_NAMES_VERIFIED } from '../../lib/utils/constants';
 import { useAppStore } from '../../stores/appStore';
@@ -56,6 +55,8 @@ export function QuickAddSheet({ item, visible, onDismiss, onAdd, onAddAnother }:
   const [tipApplied, setTipApplied] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
 
+  // Controlled form reset: each newly opened sheet must start from the item's defaults, never from the previous item.
+  /* eslint-disable react-hooks/set-state-in-effect -- resetting local form state on sheet open is the intended trigger, not a derived render value. */
   useEffect(() => {
     if (visible && item) {
       setStorage(item.defaultStorage);
@@ -65,6 +66,7 @@ export function QuickAddSheet({ item, visible, onDismiss, onAdd, onAddAnother }:
       setAdjustOpen(false);
     }
   }, [visible, item, globalReduceDays]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   if (!item) return null;
   const qtyText = `${qty} ${item.unitLabel}`;
@@ -156,7 +158,7 @@ export function QuickAddSheet({ item, visible, onDismiss, onAdd, onAddAnother }:
                   ]}
                 />
                 <Text variant="labelSmall" style={{ color: '#6B6B60' }}>
-                  Use this in hot weather or monsoon. It's your judgment — we don't have reliable data for seasonal adjustment.
+                  Use this in hot weather or monsoon. It&apos;s your judgment — we don&apos;t have reliable data for seasonal adjustment.
                 </Text>
               </View>
             )}

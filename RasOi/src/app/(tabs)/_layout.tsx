@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Tabs, useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSQLiteContext } from 'expo-sqlite';
 import { atRiskCount } from '../../lib/database/queries';
@@ -13,11 +12,11 @@ export default function TabsLayout() {
   const loadBadge = useCallback(() => {
     try { setUseSoon(atRiskCount(db, 4)); } catch { setUseSoon(0); }
   }, [db]);
+  // Focus fires on first mount too — one refresh path, no setState-in-effect duplicate.
   useFocusEffect(useCallback(() => { loadBadge(); }, [loadBadge]));
-  useEffect(() => { loadBadge(); }, [loadBadge]);
 
   const icon = (name: keyof typeof MaterialCommunityIcons.glyphMap) =>
-    ({ color, size }: { color: string | import('react-native').ColorValue; size: number }) => {
+    function TabIcon({ color, size }: { color: string | import('react-native').ColorValue; size: number }) {
       const c = typeof color === 'string' ? color : palette.primary;
       return <MaterialCommunityIcons name={name} size={size} color={c} />;
     };
