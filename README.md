@@ -1,8 +1,17 @@
+<p align="center">
+  <img src="docs/rasoi-wordmark.png" alt="RasOi — your kitchen, less waste" width="520">
+</p>
+
 # RasOi (working title)
 
 > **Use it first.** Cook what's expiring, see honest numbers, keep your data on your phone.
 > Green Shift Hacks submission — deadline Thu 10 Dec 2026, 5:00 p.m. EST = Fri 11 Dec, 3:30 a.m. IST.
 > Working title only; the name is undecided.
+
+![License: MIT](https://img.shields.io/badge/license-MIT-2E7D32?labelColor=FAFAF5)
+![Platform](https://img.shields.io/badge/platform-Android%20(₹10–15k%20class)-1D6FA5?labelColor=FAFAF5)
+![Airplane mode safe](https://img.shields.io/badge/airplane%20mode-safe-2E7D32?labelColor=FAFAF5)
+![Expo SDK](https://img.shields.io/badge/Expo%20SDK-58-000000?labelColor=FAFAF5&logo=expo)
 
 **Status (6 Dec 2026, end of Phase C write-path wiring): Phase B parts 1–4 done (B.1–B.14). Phases C.1–C.9 implemented and verified — engines executed via ts-node, outcome/CRUD/cook/summary/streak paths executed against real SQLite (better-sqlite3 devDependency). All remaining write surfaces are now LIVE on the SQLite stores: B.5 pantry (CRUD + swipe outcomes + UNDO), B.6 type-to-add, B.8 “I cooked this!”, B.9 outcome sheet, Home Use-Soon queue, scan-results write path. `npm run verify:phase-c` ALL GREEN; typecheck exit 0. Still not proven on any device/emulator/APK; notifications scheduled but never fired; A.10's APK build requires the user's EAS account. Phases D+ not started.**
 
@@ -155,7 +164,14 @@ Cold start < 3 s (splash → Home) · Home renders 7 items < 500 ms · 20-item s
 
 ## Architecture (Phase F)
 
-Layered Expo Router app, fully offline-capable — see `docs/architecture.svg` (committed SVG diagram). In one line: **screens → Zustand stores → pure engines (shelf-life, scoring, impact, notifications) → SQLite (WAL, 8 tables, v7 via PRAGMA user_version)**; the only network path is the optional, hard-gated Gemini card (`isGeminiEnabled()` — default false, never in the demo path) and no image/AI path is reachable in a default build.
+Layered Expo Router app, fully offline-capable. In one line: **screens → Zustand stores → pure engines (shelf-life, scoring, impact, notifications) → SQLite (WAL, 8 tables, v7 via PRAGMA user_version)**; the only network path is the optional, hard-gated Gemini card (`isGeminiEnabled()` — default false, never in the demo path) and no image/AI path is reachable in a default build.
+
+![RasOi architecture — 100% on-device, airplane-mode safe](docs/architecture.png)
+
+### Impact, honestly
+
+![RasOi impact numbers — exact counts, labelled estimates, always-0 low bound](docs/impact-infographic.png)
+
 
 ## A.5 theme (as specified 6 Dec 2026)
 Kitchen Herb Green (`primary #2E7D32`, light `#60AD5E`, dark `#005005`, container `#C8E6C9`) + Warm Turmeric (`#F9A825`, container `#FFF8E1`). Semantic urgency: safe `#4CAF50` · warning `#FF9800` · critical `#F44336` · frozen `#42A5F5`. **Tossed outcome is grey `#9E9E9E`, deliberately not red.** Warm off-white background `#FAFAF5` — a kitchen counter, not a hospital. System fonts (Roboto/SF Pro), 8-point grid, MD3 via `<PaperProvider theme={rasOiTheme}>`. AA review happens in Phase E QA; urgency fills carry dark text.
@@ -171,6 +187,10 @@ Kitchen Herb Green (`primary #2E7D32`, light `#60AD5E`, dark `#005005`, containe
 - `partial_used` outcome leaves the item active and counts **0 kg** (unknown portion — never invented).
 - Prices are ₹/unit mid-range retail estimates (Dec 2026) — **not live prices, not Madurai/Chennai-specific** (location undecided; re-baseline when chosen).
 - Tamil names (`name_tamil`) exist only as nullable columns; **no Tamil label ships until human-reviewed**.
+
+## Brand assets
+
+`assets/brand/` holds the hand-authored SVG masters (no fonts required to render; generated 6 Dec 2026 in this project, MIT-licensed like everything else): `rasoi-mark.svg` (pot + herb mark), `rasoi-icon*.svg` (app icon, adaptive foreground + mono themed-icon silhouette), `rasoi-wordmark.svg`, `splash-icon.svg`, `rasoi-impact-infographic.svg`, and `docs/architecture.svg`. Rasters are produced from them with cairosvg at the sizes referenced by `app.json` (`icon.png` 1024 · `android-icon-foreground/background/monochrome.png` 1024 · `splash-icon.png` 512 · `favicon.png` 48). Larger docs copies live in `docs/`. **No Tamil glyphs are baked into the raster art** (no Tamil-capable font in the build environment); the ரசோய் wordmark in-app renders with system fonts, and README text is browser-rendered.
 
 ## Data sources & licensing
 - **GHG factors:** Poore & Nemecek (2018), global means, ref. 2010, via Our World in Data ("GHG per kg"). OWID processing is **CC BY**; original licensing must be checked before reuse. Zenodo mirror used for verification: `zenodo.org/records/14916809`. Only categories in the checked extract are used — nothing invented.
@@ -203,6 +223,10 @@ Estimates, not measurements; global-mean factors (not India-specific); no valida
 
 **Pilot proposal (design in `green-shift-hacks/docs/design-thinking/`):** a 4–6 week controlled pilot — 10–20 households, weekly kg-of-avoidable-food-waste review, pre-registered baseline before any claim is made. No impact claim is made now; the app counts only what the household logs.
 **Post-hackathon:** user validation interviews (H3 hypothesis check) · Tamil label review flip (`TAMIL_NAMES_VERIFIED`) · licensed FSSAI-aligned shelf-life dataset · optional on-device AI as a *measured* experiment only · export to CSV for the pilot.
+
+## Screenshots
+
+**None committed yet — they come from the release build on Day 4/5 (see `docs/E7-physical-test.md`).** The checklist asks for 4–6: onboarding · type-to-add · pantry (Use today) · cook tonight · impact · settings. No fabricated screenshots will be added.
 
 ## License
 MIT (holder: RasOi contributors). Final choice before submission is the team's.

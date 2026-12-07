@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Themed-icon silhouette: pure white on transparent -->
+  <g fill="#FFFFFF" stroke="#FFFFFF">
+    <g fill="none" stroke-width="26" stroke-linecap="round">
+      <path d="M 400 336 q -20 -22 0 -44 q 20 -22 0 -44"/>
+      <path d="M 512 336 q -20 -22 0 -44 q 20 -22 0 -44"/>
+      <path d="M 624 336 q -20 -22 0 -44 q 20 -22 0 -44"/>
+    </g>
+    <rect x="282" y="372" width="460" height="74" rx="37" stroke="none"/>
+    <rect x="262" y="452" width="500" height="300" rx="120" stroke="none"/>
+    <g stroke-width="16" stroke-linecap="round">
+      <path d="M 512 686 L 512 566" fill="none"/>
+      <ellipse cx="470" cy="612" rx="34" ry="16" transform="rotate(-28 470 612)" stroke="none"/>
+      <ellipse cx="554" cy="612" rx="34" ry="16" transform="rotate(28 554 612)" stroke="none"/>
+      <ellipse cx="512" cy="556" rx="18" ry="30" stroke="none"/>
+    </g>
+  </g>
+</svg>

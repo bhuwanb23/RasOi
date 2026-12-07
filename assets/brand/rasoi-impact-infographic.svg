@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" font-family="DejaVu Sans">
+  <rect width="1600" height="900" fill="#FAFAF5"/>
+  <text x="800" y="86" font-size="40" font-weight="800" fill="#1A1A1A" text-anchor="middle">Three numbers, all labelled</text>
+  <text x="800" y="126" font-size="22" fill="#6B6B60" text-anchor="middle">what the impact screen shows — and exactly how much to trust it</text>
+
+  <!-- Card 1: items -->
+  <rect x="70" y="170" width="440" height="470" rx="22" fill="#FFFFFF" stroke="#E2E2D8" stroke-width="2"/>
+  <text x="290" y="250" font-size="84" font-weight="800" fill="#2E7D32" text-anchor="middle">N of M</text>
+  <text x="290" y="320" font-size="24" font-weight="700" fill="#1A1A1A" text-anchor="middle">ITEMS USED + FROZEN</text>
+  <text x="290" y="352" font-size="20" fill="#616161" text-anchor="middle">out of all tracked outcomes</text>
+  <line x1="120" y1="392" x2="460" y2="392" stroke="#E2E2D8" stroke-width="2"/>
+  <text x="290" y="438" font-size="21" fill="#1A1A1A" text-anchor="middle">Exact counts from your</text>
+  <text x="290" y="470" font-size="21" fill="#1A1A1A" text-anchor="middle">own logs — never extrapolated,</text>
+  <text x="290" y="502" font-size="21" fill="#1A1A1A" text-anchor="middle">never projected.</text>
+  <text x="290" y="586" font-size="17" fill="#6B6B60" text-anchor="middle">frozen counts as a save; tossed counts</text>
+  <text x="290" y="610" font-size="17" fill="#6B6B60" text-anchor="middle">in the denominator only</text>
+
+  <!-- Card 2: rupees -->
+  <rect x="580" y="170" width="440" height="470" rx="22" fill="#FFFFFF" stroke="#E2E2D8" stroke-width="2"/>
+  <text x="800" y="250" font-size="84" font-weight="800" fill="#B26A00" text-anchor="middle">~₹N</text>
+  <text x="800" y="310" font-size="26" font-weight="700" fill="#1A1A1A" text-anchor="middle">VALUE OF FOOD COOKED</text>
+  <text x="800" y="342" font-size="20" fill="#616161" text-anchor="middle">from stock <tspan font-weight="700">(est.)</tspan></text>
+  <line x1="630" y1="392" x2="970" y2="392" stroke="#E2E2D8" stroke-width="2"/>
+  <text x="800" y="438" font-size="21" fill="#1A1A1A" text-anchor="middle">Mid-range Indian retail</text>
+  <text x="800" y="470" font-size="21" fill="#1A1A1A" text-anchor="middle">estimates, Dec 2026.</text>
+  <text x="800" y="502" font-size="21" fill="#1A1A1A" text-anchor="middle">Never &#8220;₹ saved&#8221; — we can&#8217;t</text>
+  <text x="800" y="534" font-size="21" fill="#1A1A1A" text-anchor="middle">prove what would have spoiled.</text>
+  <text x="800" y="586" font-size="17" fill="#6B6B60" text-anchor="middle">mass-priced items only; piece-priced</text>
+  <text x="800" y="610" font-size="17" fill="#6B6B60" text-anchor="middle">rows = count × per-piece price</text>
+
+  <!-- Card 3: CO2e -->
+  <rect x="1090" y="170" width="440" height="470" rx="22" fill="#FFFFFF" stroke="#E2E2D8" stroke-width="2"/>
+  <text x="1310" y="250" font-size="64" font-weight="800" fill="#1D6FA5" text-anchor="middle">0.0 – N kg</text>
+  <text x="1310" y="310" font-size="26" font-weight="700" fill="#1A1A1A" text-anchor="middle">CO₂e SCENARIO RANGE</text>
+  <text x="1310" y="342" font-size="20" fill="#616161" text-anchor="middle">displaced <tspan font-weight="700">(est.)</tspan></text>
+  <line x1="1140" y1="392" x2="1480" y2="392" stroke="#E2E2D8" stroke-width="2"/>
+  <text x="1310" y="438" font-size="20" fill="#1A1A1A" text-anchor="middle">0–100% displacement —</text>
+  <text x="1310" y="470" font-size="20" fill="#1A1A1A" text-anchor="middle">the low bound is always 0.0.</text>
+  <text x="1310" y="502" font-size="20" fill="#1A1A1A" text-anchor="middle">Poore &amp; Nemecek (2018) via</text>
+  <text x="1310" y="534" font-size="20" fill="#1A1A1A" text-anchor="middle">OWID (CC BY) · global means.</text>
+  <text x="1310" y="586" font-size="17" fill="#6B6B60" text-anchor="middle">denominator always shown; missing</text>
+  <text x="1310" y="610" font-size="17" fill="#6B6B60" text-anchor="middle">factors are excluded, never guessed</text>
+
+  <!-- footer -->
+  <rect x="70" y="680" width="1460" height="120" rx="16" fill="#2E7D32"/>
+  <text x="800" y="732" font-size="27" font-weight="800" fill="#FFFFFF" text-anchor="middle">Every date and number is an estimate — never a guarantee.</text>
+  <text x="800" y="772" font-size="22" fill="#C8E6C9" text-anchor="middle">When in doubt, discard · FSSAI use-by outranks this app · coverage shown with denominators</text>
+</svg>

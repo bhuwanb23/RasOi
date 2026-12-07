@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Adaptive-icon background layer: solid brand green with a barely-there centre lift -->
+  <defs><radialGradient id="g" cx="0.5" cy="0.44" r="0.75"><stop offset="0" stop-color="#35894B"/><stop offset="1" stop-color="#2E7D32"/></radialGradient></defs>
+  <rect width="1024" height="1024" fill="url(#g)"/>
+</svg>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 460" font-family="DejaVu Sans">
+  <rect width="1680" height="460" rx="52" fill="#FAFAF5"/>
+  <g transform="translate(40 30) scale(0.38)">
+    <g fill="none" stroke="#2E7D32" stroke-width="30" stroke-linecap="round">
+      <path d="M 400 336 q -20 -22 0 -44 q 20 -22 0 -44"/>
+      <path d="M 512 336 q -20 -22 0 -44 q 20 -22 0 -44"/>
+      <path d="M 624 336 q -20 -22 0 -44 q 20 -22 0 -44"/>
+    </g>
+    <rect x="282" y="372" width="460" height="74" rx="37" fill="#2E7D32"/>
+    <rect x="262" y="452" width="500" height="300" rx="120" fill="#F9A825"/>
+    <path d="M 512 700 L 512 566" stroke="#1B5E20" stroke-width="18" stroke-linecap="round" fill="none"/>
+    <ellipse cx="470" cy="618" rx="36" ry="17" transform="rotate(-28 470 618)" fill="#1B5E20"/>
+    <ellipse cx="554" cy="618" rx="36" ry="17" transform="rotate(28 554 618)" fill="#1B5E20"/>
+    <ellipse cx="512" cy="556" rx="19" ry="32" fill="#1B5E20"/>
+  </g>
+  <circle cx="316" cy="182" r="0" fill="none"/>
+  <text x="470" y="212" font-size="178" font-weight="800" fill="#1A1A1A" letter-spacing="2">RasOi</text>
+  <text x="474" y="310" font-size="56" font-weight="600" fill="#2E7D32">your kitchen, less waste</text>
+  <text x="474" y="386" font-size="30" fill="#6B6B60">offline-first · airplane-mode safe · estimates, not promises</text>
+</svg>
