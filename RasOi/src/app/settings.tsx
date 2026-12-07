@@ -9,12 +9,13 @@
  *  - "github.com/[your-username]/rasoi" placeholder REMOVED — no repo URL is known yet.
  *  - "Madurai, Tamil Nadu" location claim removed — the location decision is still open.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, View, Pressable } from 'react-native';
 import { Text, Appbar, List, Switch, Divider, Portal, Modal, SegmentedButtons } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../stores/appStore';
 import { refreshNotificationSchedules } from '../lib/engines/notificationScheduler';
+import * as Notifications from 'expo-notifications';
 import { palette, spacing } from '../theme';
 import { LABEL_OFFLINE_OK } from '../lib/utils/constants';
 import { isMirageEnabled, isGeminiEnabled } from '../lib/ai/aiConfig';
@@ -35,6 +36,13 @@ export default function SettingsScreen() {
   const reschedule = () => { refreshNotificationSchedules().catch((err) => console.warn('[settings] notification reschedule failed', err)); };
   const [storagePickerOpen, setStoragePickerOpen] = useState(false);
   const [timePickerOpen, setTimePickerOpen] = useState(false);
+  // E.5 row 12 — if the OS denied notification permission, say so and grey the switches out; never nag for a permission.
+  const [notifDenied, setNotifDenied] = useState(false);
+  useEffect(() => {
+    Notifications.getPermissionsAsync()
+      .then((perm) => setNotifDenied(perm.status !== 'granted'))
+      .catch(() => setNotifDenied(true));
+  }, []);
 
   const storageLabel = defaultStorage.charAt(0).toUpperCase() + defaultStorage.slice(1);
 
@@ -54,9 +62,9 @@ export default function SettingsScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
         {/* NOTIFICATIONS */}
         <List.Subheader style={{ textTransform: 'uppercase', color: MUT }}>Notifications</List.Subheader>
-        <List.Item title="Expiry reminders" description="One check a day, only when something is due" right={() => <Switch value={notificationsEnabled} onValueChange={(v) => { setNotificationsEnabled(v); reschedule(); }} color="#2E7D32" />} />
+        <List.Item title="Expiry reminders" description={notifDenied ? 'Notifications are disabled in system settings.' : 'One check a day, only when something is due'} descriptionStyle={notifDenied ? { color: '#6B6B60' } : undefined} right={() => <Switch value={notificationsEnabled && !notifDenied} disabled={notifDenied} onValueChange={(v) => { setNotificationsEnabled(v); reschedule(); }} color="#2E7D32" />} />
         <List.Item title="Remind me at" description={dailyAlertTime} descriptionStyle={{ color: '#2E7D32' }} right={() => <Text style={{ color: MUT }}>▼</Text>} onPress={() => setTimePickerOpen(true)} accessibilityRole="button" />
-        <List.Item title="Weekly summary" description="Sunday 10:00 clear-out prompt" right={() => <Switch value={sundayClearOut} onValueChange={(v) => { setSundayClearOut(v); reschedule(); }} color="#2E7D32" />} />
+        <List.Item title="Weekly summary" description={notifDenied ? 'Notifications are disabled in system settings.' : 'Sunday 10:00 clear-out prompt'} descriptionStyle={notifDenied ? { color: '#6B6B60' } : undefined} right={() => <Switch value={sundayClearOut && !notifDenied} disabled={notifDenied} onValueChange={(v) => { setSundayClearOut(v); reschedule(); }} color="#2E7D32" />} />
 
         <Divider style={{ marginVertical: spacing.xs }} />
 

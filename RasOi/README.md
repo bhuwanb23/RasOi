@@ -115,6 +115,44 @@ The remaining demo-mode write surfaces now call the verified stores/engines (use
 - **Unknown** (C.1 “no fabricated date” rows) display as grey “check before use” chips — never red, never green.
 - The `getActiveInventory` join gained `name_tamil`, `price_per_unit_inr`, `unit` (read-only display aids; Tamil labels remain **unreviewed** and are used only as *search keys*, never as display copy).
 
+## Phase E — Polish (6 Dec 2026, as specified)
+
+Perceived-quality pass. **E.1:** splash holds until DB migrate/seed/store warm-up resolves (fail-safe hide after 10 s); home shows a skeleton briefly while stores hydrate; **outcome logging is now crash-proof and atomic** — `inventoryStore.logOutcome` wraps the query in try/catch (failure ⇒ visible state resyncs + "Not saved — database unavailable", item reappears), and `queries.logOutcome` now runs as ONE SQLite transaction (BEGIN/COMMIT) so outcome + status update can never half-land. Rows exit via an ≈180 ms slide-out (used/tossed only); entry animation for the just-added row (`inventoryStore.lastAddedId`, ≈220 ms). **E.2:** every custom animation gates on `useReducedMotion()` (system `reduceMotionChanged`); impact dashboard numbers tick up (≤500 ms, ease-out cubic; reduced motion ⇒ final value); onboarding has one shared animated dot strip; `UrgencyChip` cross-fades tone color over 200 ms (JS driver — RN color props are not native-driver-capable, documented exception); `OutcomeLogger` ✅ springs on "Used" confirmations; CameraVariant (spike-gated) has a FAB pulse ring + shutter flash. Architecture notes: the DB is synchronous SQLite, so "optimistic async" is realized as animate-then-write with instant failure rollback; `useNativeDriver: true` everywhere except color/width interpolations; `AnimatedNumber` never animates non-existent values; skeletons appear only while data is actually unavailable (never "just in case").
+**Verification status:** code-complete, `tsc` clean, Metro Android bundle exports, `verify:phase-c`/`verify:phase-d` ALL GREEN. **NOT verified:** how any of this feels on the demo phone (60 fps?), real reduced-motion behaviour, splash timing on cold start, animation hitches with 50 rows. AA text contrast review (see B.2/A.5 notes) is still open. `undoOutcome` remains non-atomic (documented, not silently fixed).
+
+## Phase E.6 — Performance pass (6 Dec 2026, as specified)
+
+**Indexes:** all 5 spec indexes confirmed in `schema.ts` (`idx_inventory_status` · `idx_inventory_expiry` · `idx_inventory_food_item` · `idx_outcomes_date` · `idx_recipe_history_date`) — plus a NEW v7 migration `idx_inventory_item_date ON inventory(food_item_id, added_date)` (fresh DDL **and** `migrations.ts` v6→v7 branch; `USER_VERSION` now 7) backing the duplicate-add check (`countActiveAddedToday`). `verify:phase-c` now asserts all indexes exist in fresh DDL.
+**Lists:** Pantry is now a `SectionList` — sections `Use today` · `Use this week` · `Looking good` · `❄️ Frozen` · `Unknown — check before use` (footer + empty-state preserved), `stickySectionHeadersEnabled`, `initialNumToRender={10}`, `maxToRenderPerBatch={10}`, `windowSize={5}`, `keyExtractor={(…) => \`inv-\${id}\`}`. **Deliberate deviation from the spec: no `getItemLayout`** — rows wrap on long names, so fixed offsets would corrupt scroll position; `removeClippedSubviews={false}` (ReanimatedSwipeable rows must stay measurable). Enter/exit row animations, swipeables, haptics, and reduced-motion behaviour all preserved. Cook-Tonight suggestions are now a `FlatList` (same windowing props) with the AI card + method note as `ListHeaderComponent`/`ListFooterComponent`.
+**Memoization:** `InventoryItem` and `RecipeSuggestionCard` are `React.memo`; lists pass stable per-item callbacks via memoized `Record<id|slug, handlers>` maps; `finalizeOutcome`/`handleOutcome` are `useCallback`. Zustand selectors were already minimal (each screen selects only what it renders) — verified, not blanket-changed.
+**Image optimization (takePhoto speed, `deleteAsync` after confirm): SKIPPED — the Mirage spike has not passed and the camera is unreachable in the default build; no speculative edits to that path.**
+
+### Bundle size (per E.6 — estimates until the Day-4 EAS release build; NOT device-verified)
+
+| Component | Estimated size |
+|---|---|
+| Base Expo app (Hermes + RN runtime) | ~15 MB |
+| expo-sqlite | ~1 MB |
+| react-native-mmkv | ~0.2 MB |
+| zustand | ~8 KB |
+| react-native-gifted-charts + svg | ~2 MB |
+| react-native-vision-camera (Phase D only) | ~3 MB |
+| cactus / ExecuTorch + Mirage runtime (Phase D only) | ~25 MB |
+| expo-generative-ai | ~100 KB |
+| Bundled seed DB (50 items + 30 recipes) | ~50 KB |
+| **Total — Tier-1 build (no Mirage)** | **~22 MB** |
+| **Total — Tier-2 build (with Mirage)** | **~47 MB** |
+
+Real numbers required from the Day-4 EAS release build (`npx eas build --platform android --profile production`) — the estimates above deliberately over-promise nothing; actual APK/AAB sizes will be recorded there and in `decision-log.md`.
+
+## Phase E.8 — Food safety audit (6 Dec 2026)
+
+Static code-level audit of all food-safety-relevant copy against the 24-checkpoint spec — full detail in `docs/E8-food-safety-audit.md`. **Fixes applied:** new shared `src/lib/utils/formatters.ts` (`formatCO2e` — < 0.1 kg keeps two decimals; `formatRupees` — < ₹1 renders `<1`, lakh scaling at the top), wired into impact dashboard, home teaser, weekly summary, inventory snackbar, and outcome logger; Pantry filter chip renamed **"Safe" → "Looking good"**; every ₹/CO₂e display carries `(est.)` and `formatCO2e` keeps the 0.04-type values visible. **Not closed:** on-device rendering, second-human reading, Settings sign-off lines (Audited by / Date / Result) — all device- or human-only; the OCR lines are N/A (OCR disabled).
+
+### Day-4 performance checklist (device-only — see E.7 physical-test doc)
+
+Cold start < 3 s (splash → Home) · Home renders 7 items < 500 ms · 20-item scroll at 60 fps (no dropped frames in 10 s fling) · Pantry search filters instantly while typing · Outcome sheet < 200 ms to interactive · Outcome tap feels instant (exit animation ≤ 180 ms) · Impact dashboard < 500 ms to final values · Cook-Tonight list < 300 ms · peak memory < 150 MB · DB ≤ 1 MB after full seed. **None of these can run in the dev sandbox — the measurement harness for every one of them lives in `docs/E7-physical-test.md`.**
+
 ## A.5 theme (as specified 6 Dec 2026)
 Kitchen Herb Green (`primary #2E7D32`, light `#60AD5E`, dark `#005005`, container `#C8E6C9`) + Warm Turmeric (`#F9A825`, container `#FFF8E1`). Semantic urgency: safe `#4CAF50` · warning `#FF9800` · critical `#F44336` · frozen `#42A5F5`. **Tossed outcome is grey `#9E9E9E`, deliberately not red.** Warm off-white background `#FAFAF5` — a kitchen counter, not a hospital. System fonts (Roboto/SF Pro), 8-point grid, MD3 via `<PaperProvider theme={rasOiTheme}>`. AA review happens in Phase E QA; urgency fills carry dark text.
 

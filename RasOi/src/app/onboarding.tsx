@@ -5,8 +5,9 @@
  * framing removed. "ரசோய்"-style Tamil branding stays out of this file by design.
  * Shown only while appStore.hasOnboarded === false; never re-shown after completion/skip.
  */
-import { useRef, useState } from 'react';
-import { View, ScrollView, useWindowDimensions } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { View, ScrollView, useWindowDimensions, Animated, BackHandler } from 'react-native';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { Text, Button } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../stores/appStore';
@@ -17,12 +18,24 @@ const COLOR_MUTED = '#6B6B60';
 const COLOR_PRIMARY = '#2E7D32';
 const COLOR_DOT_OFF = '#C8E6C9';
 
-function Dots({ total, current }: { total: number; current: number }) {
+/** E.2 — the active dot eases into its pill; inactive dots shrink back. Reduced motion → instant. */
+function Dot({ active }: { active: boolean }) {
+  const reducedMotion = useReducedMotion();
+  const w = useRef(new Animated.Value(active ? 18 : 8)).current;
+  useEffect(() => {
+    const target = active ? 18 : 8;
+    if (reducedMotion) { w.setValue(target); return; }
+    Animated.timing(w, { toValue: target, duration: 200, useNativeDriver: false }).start(); // width is JS-thread-only (documented)
+  }, [active, reducedMotion, w]);
   return (
-    <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
-      {Array.from({ length: total }).map((_, i) => (
-        <View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === current ? COLOR_PRIMARY : COLOR_DOT_OFF }} />
-      ))}
+    <Animated.View style={{ height: 8, borderRadius: 4, width: w, backgroundColor: active ? COLOR_PRIMARY : COLOR_DOT_OFF }} />
+  );
+}
+
+function DotsRow({ total, current }: { total: number; current: number }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }} accessibilityLabel={`Step ${current + 1} of ${total}`}>
+      {Array.from({ length: total }).map((_, i) => <Dot key={i} active={i === current} />)}
     </View>
   );
 }
@@ -34,6 +47,11 @@ export default function Onboarding() {
   const [currentPage, setCurrentPage] = useState(0);
   const router = useRouter();
   const setOnboarded = useAppStore((s) => s.setOnboarded);
+  // E.5 row 18 — the hardware back button must not skip onboarding mid-flow; the in-app ← Back handles navigation.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => sub.remove();
+  }, []);
 
   const goNext = () => {
     if (currentPage < 2) {
@@ -67,7 +85,6 @@ export default function Onboarding() {
             Type what you have. Know what&apos;s expiring.{'\n'}Cook it before it goes to waste.
           </Text>
           <View style={{ flex: 1 }} />
-          <Dots total={3} current={0} />
           <Button mode="text" textColor={COLOR_PRIMARY} onPress={goNext} style={{ alignSelf: 'flex-end' }}>Next →</Button>
         </View>
 
@@ -80,7 +97,6 @@ export default function Onboarding() {
             Everything runs on your phone.{'\n'}No sign-up. No tracking.{'\n'}Just your kitchen.
           </Text>
           <View style={{ flex: 1 }} />
-          <Dots total={3} current={1} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Button mode="text" textColor={COLOR_MUTED} onPress={goBack}>← Back</Button>
             <Button mode="text" textColor={COLOR_PRIMARY} onPress={goNext}>Next →</Button>
@@ -96,12 +112,15 @@ export default function Onboarding() {
             Track what you actually cooked —{'\n'}shown as honest estimates for your{'\n'}wallet and the planet.
           </Text>
           <View style={{ flex: 1 }} />
-          <Dots total={3} current={2} />
           <Button mode="contained" style={{ backgroundColor: COLOR_PRIMARY }} onPress={goToAdd}>Add Your First Item →</Button>
           <Text variant="labelSmall" style={{ color: COLOR_MUTED, textAlign: 'center', marginBottom: spacing.md }}>Estimates only · method explained in Settings</Text>
         </View>
 
       </ScrollView>
+      {/* E.2 — single shared dot strip below the pager; the per-slide dots are gone */}
+      <View style={{ paddingBottom: spacing.md, paddingTop: spacing.xs }}>
+        <DotsRow total={3} current={currentPage} />
+      </View>
     </View>
   );
 }

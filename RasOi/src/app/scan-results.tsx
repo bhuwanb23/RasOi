@@ -27,6 +27,7 @@ import { foodIcon } from '../lib/utils/foodIcons';
 import { parseQuantityToGrams } from '../lib/utils/unitConversions';
 import { getSuggestionsForUncertain } from '../lib/ai/foodMapper';
 import { todayISO } from '../lib/utils/dateHelpers';
+import { haptics } from '../lib/utils/haptics';
 
 interface ScanResult {
   id: string; name: string; icon: string; confidence: number;
@@ -146,6 +147,7 @@ export default function ScanResultsScreen() {
   const low = items.filter((i) => getItemDisplayState(i) === 'uncertain');
 
   const onAddAll = () => {
+    haptics.light();   // E.3 — confirms the batch was processed
     // Phase C — real batch write: one inventoryStore.addItem per confirmed row (C.1 engine, addedVia: 'scan').
     let added = 0;
     for (const item of items) {

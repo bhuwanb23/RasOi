@@ -11,6 +11,7 @@ import {
   listFoodItems, addInventoryItem, updateInventoryItem, removeInventoryItem,
   getActiveInventory, getExpiringSoon, listInventory, logOutcome, undoOutcome,
   markRecipeCooked, getRecentlyCooked, getRecentRecipeIds, listRecentActiveDates,
+  countActiveAddedToday,
 } from '../src/lib/database/queries';
 import { calculateShelfLife, getUrgency } from '../src/lib/engines/shelfLife';
 import { scoreRecipes } from '../src/lib/engines/recipeScoring';
@@ -114,6 +115,19 @@ assert(removeInventoryItem(db, backId) === true && (raw.prepare('SELECT COUNT(*)
 const act = getActiveInventory(db);
 assert(act[act.length - 1].storage_method === 'freezer', 'frozen item sorts last in active list');
 assert(getExpiringSoon(db, 0).every((r: any) => (r.estimated_expiry as string) <= today), 'expiring-soon cutoff incl. overdue');
+
+console.log('\n[E.6] Indexes — fresh DDL carries every required index, incl. v7');
+const invIdx = (raw.prepare("PRAGMA index_list('inventory')").all() as any[]).map((r) => r.name);
+assert(['idx_inventory_status', 'idx_inventory_expiry', 'idx_inventory_food_item', 'idx_inventory_item_date'].every((i) => invIdx.includes(i)), 'inventory carries all 4 indexes (incl. v7 composite)');
+const outIdx = (raw.prepare("PRAGMA index_list('outcomes')").all() as any[]).map((r) => r.name);
+assert(outIdx.includes('idx_outcomes_date'), 'outcomes date index present');
+const histIdx = (raw.prepare("PRAGMA index_list('recipe_history')").all() as any[]).map((r) => r.name);
+assert(histIdx.includes('idx_recipe_history_date'), 'recipe_history date index present');
+
+console.log('\n[E.5] Duplicate-add warning support (warn, never block)');
+const dupId = addInventoryItem(db, { foodItemIdOrSlug: 'ginger', name: 'Dup ginger', quantityG: 200, storage: 'fridge', addedVia: 'manual' });
+assert(dupId != null && countActiveAddedToday(db, 'ginger', today) >= 1, 'same seed item added today is detected');
+assert(countActiveAddedToday(db, 'coriander-leaves', today) === 0, 'unrelated seed item is not flagged');
 
 console.log('\n[C.6] Recipe history (real SQLite)');
 const c1 = addInventoryItem(db, { foodItemIdOrSlug: 'tomato', name: 'Cook tomato', quantityG: 500, storage: 'fridge', addedVia: 'manual' });

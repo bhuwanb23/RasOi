@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Stack, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { SQLiteProvider } from 'expo-sqlite';
+import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type { ErrorBoundaryProps } from 'expo-router';
 import { rasOiTheme } from '../theme';
@@ -16,6 +17,10 @@ import { registerGeminiDb } from '../lib/ai/geminiService';
 import { registerImpactDb, useImpactStore } from '../stores/impactStore';
 import { useRecipeStore } from '../stores/recipeStore';
 import { registerNotificationDb, registerNotificationTask, refreshNotificationSchedules, cleanupMutes } from '../lib/engines/notificationScheduler';
+
+/** E.1 — the splash IS the cold-start loading state (init takes 500–1500 ms; first-launch seed 1–3 s).
+ *  It holds until initAndRegister resolves; a 10 s fail-safe hides it even if something hangs. */
+void SplashScreen.preventAutoHideAsync().catch(() => { /* splash unavailable — harmless */ });
 
 /** Single entry point: migrate/seed succeeded → hand the same db to the UI-cache stores. */
 async function initAndRegister(db: Parameters<typeof migrateAndSeed>[0]): Promise<void> {
@@ -46,7 +51,15 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
 }
 
 export default function RootLayout() {
+  const [dbReady, setDbReady] = useState(false);
   const router = useRouter();
+  useEffect(() => {
+    if (dbReady) SplashScreen.hideAsync().catch(() => { /* already hidden */ });
+  }, [dbReady]);
+  useEffect(() => {
+    const failSafe = setTimeout(() => { SplashScreen.hideAsync().catch(() => { /* already hidden */ }); }, 10_000);
+    return () => clearTimeout(failSafe);
+  }, []);
   // C.7 spec: a notification tap opens Inventory (B.5), never a specific item.
   // Fires on cold start AND when the app is foregrounded by the tap (hook-driven).
   const lastResponse = Notifications.useLastNotificationResponse();
@@ -60,7 +73,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <GestureHandlerRootView style={{ flex: 1 }}>
-      <SQLiteProvider databaseName="rasoi.db" onInit={initAndRegister} onError={(e) => { throw e; }}>
+      <SQLiteProvider databaseName="rasoi.db" onInit={async (db) => { await initAndRegister(db); setDbReady(true); }} onError={(e) => { throw e; }}>
         <PaperProvider theme={rasOiTheme}>
           <StatusBar style="dark" />
           <Stack>

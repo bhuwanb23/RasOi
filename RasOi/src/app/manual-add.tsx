@@ -17,6 +17,8 @@ import { QuickAddSheet, type QuickAddSheetItem } from '../components/common/Quic
 import type { StorageClass } from '../types/food';
 import { useAppStore } from '../stores/appStore';
 import { useInventoryStore } from '../stores/inventoryStore';
+import { TAMIL_NAMES_VERIFIED } from '../lib/utils/constants';
+import { haptics } from '../lib/utils/haptics';
 import { parseQuantityToGrams } from '../lib/utils/unitConversions';
 
 const MUT = '#6B6B60';
@@ -53,6 +55,8 @@ export default function ManualAddScreen() {
   const [query, setQuery] = useState('');
   const [sheetItem, setSheetItem] = useState<QuickAddSheetItem | null>(null);
   const [snack, setSnack] = useState<string | null>(null);
+  // E.5 row 5 — same seed item added today → warn (never block); 'Add anyway' completes the add.
+  const [dupConfirm, setDupConfirm] = useState<{ name: string; args: AddArgs } | null>(null);
 
   const q = query.trim().toLowerCase();
   const searchResults = useMemo(
@@ -78,7 +82,9 @@ export default function ManualAddScreen() {
     });
   };
 
-  const onAdd = ({ storage, quantity, unit, userReduceDays, tipApplied }: { storage: StorageClass; quantity: number; unit: string; userReduceDays: number; tipApplied: boolean }) => {
+  type AddArgs = { storage: StorageClass; quantity: number; unit: string; userReduceDays: number; tipApplied: boolean };
+
+  const addDirect = ({ storage, quantity, unit, userReduceDays, tipApplied }: AddArgs) => {
     const item = sheetItem;
     if (!item) { setSnack('Not added — try again'); return; }
     const f = FOOD_ITEMS.find((x) => x.name === item.name);
@@ -97,8 +103,20 @@ export default function ManualAddScreen() {
       tipApplied,
     });
     if (id === null) { setSnack('Not saved — database unavailable'); setSheetItem(null); return; }
+    haptics.light();   // E.3 — item added (light confirmation)
     setSnack(`${item.name} added ✓ — estimate set from today`);
     setSheetItem(null);
+  };
+
+  const onAdd = (args: AddArgs) => {
+    const item = sheetItem;
+    if (!item) { setSnack('Not added — try again'); return; }
+    const f = FOOD_ITEMS.find((x) => x.name === item.name);
+    if (f && useInventoryStore.getState().hasActiveAddedToday(f.slug)) {
+      setDupConfirm({ name: f.name, args });   // warn, never block
+      return;
+    }
+    addDirect(args);
   };
 
   const onAddAnother = () => {
@@ -113,7 +131,7 @@ export default function ManualAddScreen() {
       <List.Item
         key={f.slug}
         title={f.name}
-        description={f.nameTamil ?? undefined}
+        description={TAMIL_NAMES_VERIFIED ? (f.nameTamil ?? undefined) : undefined}   // E.4 — unreviewed Tamil hidden by default
         descriptionStyle={{ color: MUT }}
         left={() => <Text style={{ fontSize: 22, alignSelf: 'center' }}>{foodIcon(f.slug)}</Text>}
         right={(p) => <List.Icon {...p} icon="chevron-right" />}
@@ -179,6 +197,10 @@ export default function ManualAddScreen() {
         onAddAnother={onAddAnother}
       />
       <Snackbar visible={snack !== null} onDismiss={() => setSnack(null)} duration={3500}>{snack ?? ''}</Snackbar>
+      <Snackbar visible={dupConfirm !== null} onDismiss={() => setDupConfirm(null)} duration={6000}
+        action={{ label: 'Add anyway', onPress: () => { const d = dupConfirm; setDupConfirm(null); if (d) addDirect(d.args); } }}>
+        {`“${dupConfirm?.name ?? ''}” was already added today. Add another?`}
+      </Snackbar>
     </View>
   );
 }

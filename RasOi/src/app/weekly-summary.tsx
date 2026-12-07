@@ -14,9 +14,9 @@ import { palette, spacing } from '../theme';
 import { EmptyState } from '../components/common/EmptyState';
 import { useImpactStore } from '../stores/impactStore';
 import { isoWeekStart, addDays, todayISO } from '../lib/utils/dateHelpers';
+import { formatCO2e, formatRupees } from '../lib/utils/formatters';
 
 const fmtDay = (iso: string) => new Date(iso + 'T00:00:00.000Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const fmtCo2e = (v: number) => (v > 0 && v < 1 ? v.toFixed(2) : v.toFixed(1));
 
 const MUT = '#6B6B60';
 const CARD = { backgroundColor: palette.surface, borderRadius: 16, borderWidth: 1, borderColor: '#E2E2D8', padding: spacing.md } as const;
@@ -73,11 +73,11 @@ export default function WeeklySummaryScreen() {
         <View style={[CARD, { gap: spacing.xs }]}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>Food cooked</Text>
-            <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>~₹{Math.round(w.foodCookedRupees)} (est.)</Text>
+            <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>~₹{formatRupees(w.foodCookedRupees)} (est.)</Text>
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>CO₂e range</Text>
-            <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>~0.0 – {fmtCo2e(w.co2eHigh)} kg (est.)</Text>
+            <Text variant="bodyLarge" style={{ color: '#1A1A1A' }}>~0.0 – {formatCO2e(w.co2eHigh)} kg (est.)</Text>
           </View>
         </View>
 
