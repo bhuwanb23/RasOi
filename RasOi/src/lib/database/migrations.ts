@@ -7,6 +7,19 @@ export async function migrateAndSeed(db: SQLiteDatabase): Promise<void> {
   await db.execAsync('PRAGMA journal_mode = WAL;');
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const current = row?.user_version ?? 0;
+  if (current === 6) {
+    // v7 (E.6): additive composite index for the duplicate-add check (food_item_id, added_date).
+    await db.execAsync('BEGIN');
+    try {
+      await db.execAsync('CREATE INDEX IF NOT EXISTS idx_inventory_item_date ON inventory(food_item_id, added_date);');
+      await db.execAsync('PRAGMA user_version = 7;');
+      await db.execAsync('COMMIT');
+    } catch (err) {
+      await db.execAsync('ROLLBACK');
+      throw err;
+    }
+    return migrateAndSeed(db); // re-enter: now current === 7
+  }
   if (current === 5) {
     // v6 (D.6): ai_recipe_cache — additive cache table for optional Gemini generations.
     await db.execAsync('BEGIN');

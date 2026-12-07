@@ -6,12 +6,15 @@
  * Persistence IS live since Phase C: the B.5 screen calls inventoryStore.logOutcome /
  * undoOutcome (idempotent, execution-verified). This component stays presentation-only.
  */
-import { View } from 'react-native';
+import { View, Animated } from 'react-native';
 import { Text, Portal, Modal, Snackbar } from 'react-native-paper';
 import { Pressable } from 'react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { haptics } from '../../lib/utils/haptics';
 import { spacing, radius } from '../../theme';
 import type { OutcomeKind } from '../../types/inventory';
+import { formatRupees } from '../../lib/utils/formatters';
 
 export interface OutcomeLoggerProps {
   visible: boolean;
@@ -36,6 +39,14 @@ const VERB: Record<'used' | 'frozen' | 'tossed', string> = { used: 'used', froze
 
 export function OutcomeLogger({ visible, itemName, estValueInr, onDismiss, onOutcome, onStillHave, onUndo }: OutcomeLoggerProps) {
   const [lastOutcome, setLastOutcome] = useState<'used' | 'frozen' | 'tossed' | null>(null);
+  const reducedMotion = useReducedMotion();
+  // E.2 — ✅ scale-up on the confirmation snackbar (spring, native driver). Reduced motion → static.
+  const celebrate = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (lastOutcome !== 'used' || reducedMotion) { celebrate.setValue(1); return; }
+    celebrate.setValue(0.5);
+    Animated.spring(celebrate, { toValue: 1, friction: 4, tension: 200, useNativeDriver: true }).start();
+  }, [lastOutcome, reducedMotion, celebrate]);
 
   // Reset the transient snackbar whenever the sheet is re-opened
   useEffect(() => { if (visible) setLastOutcome(null); }, [visible]);
@@ -68,7 +79,7 @@ export function OutcomeLogger({ visible, itemName, estValueInr, onDismiss, onOut
 
   const snackText = lastOutcome === null
     ? ''
-    : `${itemName} → ${VERB[lastOutcome]} ✓${lastOutcome === 'used' && estValueInr != null ? ` · ~₹${Math.round(estValueInr)} (est.)` : ''}`;
+    : `${itemName} → ${VERB[lastOutcome]} ✓${lastOutcome === 'used' && estValueInr != null ? ` · ~₹${formatRupees(estValueInr)} (est.)` : ''}`;
 
   return (
     <Portal>
@@ -80,8 +91,8 @@ export function OutcomeLogger({ visible, itemName, estValueInr, onDismiss, onOut
           No worries either way. This just helps track your kitchen.
         </Text>
       </Modal>
-      <Snackbar visible={lastOutcome !== null} onDismiss={() => setLastOutcome(null)} duration={5000} action={{ label: 'UNDO', onPress: () => { setLastOutcome(null); onUndo?.(); } }}>
-        {snackText}
+      <Snackbar visible={lastOutcome !== null} onDismiss={() => setLastOutcome(null)} duration={5000} action={{ label: 'UNDO', onPress: () => { haptics.medium(); setLastOutcome(null); onUndo?.(); } }}>
+        {lastOutcome === 'used' ? <Animated.Text style={{ transform: [{ scale: celebrate }] }}>✅ </Animated.Text> : null}{snackText}
       </Snackbar>
     </Portal>
   );

@@ -13,9 +13,12 @@
  * Reminder: the vision-camera config plugin was intentionally removed (Phase A.3 —
  * it crashes expo prebuild). Permissions must be added to the Android manifest and
  * iOS Info.plist MANUALLY if the Phase D spike passes.
+ * Phase E.2: capture pulse ring + shutter flash (reduced-motion aware). Still spike-gated — never runs in the default build.
  */
 import { useRef, useState, useEffect } from 'react';
-import { View, Linking, Image, ActivityIndicator } from 'react-native';
+import { View, Linking, Image, ActivityIndicator, Animated } from 'react-native';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { haptics } from '../../lib/utils/haptics';
 import { Text, FAB, IconButton, Button } from 'react-native-paper';
 import { useRouter, useIsFocused } from 'expo-router';
 import { Camera, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
@@ -35,6 +38,21 @@ export default function CameraVariant() {
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFocused = useIsFocused();
   const photoOutput = usePhotoOutput();
+  const reducedMotion = useReducedMotion();
+  // E.2 — capture pulse + shutter flash (both native-driver; reduced motion → static/off)
+  const pulse = useRef(new Animated.Value(1)).current;
+  const flash = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reducedMotion || phase !== 'viewfinder') return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1.15, duration: 1000, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1, duration: 1000, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [reducedMotion, phase, pulse]);
 
   useEffect(() => {
     // Kick off engine init on mount so the first capture isn't a cold start surprise;
@@ -91,6 +109,7 @@ export default function CameraVariant() {
   };
 
   const onCapture = async () => {
+    haptics.medium();   // E.3 — confirms the photo was taken
     let filePath: string | null = null;
     try {
       const file = await photoOutput.capturePhotoToFile({ flashMode: torchOn ? 'on' : 'off' }, {});
@@ -102,6 +121,14 @@ export default function CameraVariant() {
       return;
     }
     const uri = `file://${filePath}`;
+    // E.2 — shutter flash: white overlay that fades to reveal the frozen frame (see analyzing branch)
+    if (!reducedMotion) {
+      flash.setValue(0);
+      Animated.sequence([
+        Animated.timing(flash, { toValue: 0.65, duration: 120, useNativeDriver: true }),
+        Animated.timing(flash, { toValue: 0, duration: 160, useNativeDriver: true }),
+      ]).start();
+    }
     setCapturedUri(uri);
     setPhase('analyzing');
     // Hard cap: 10 s inference budget — then Error 2, never a hung spinner.
@@ -137,6 +164,8 @@ export default function CameraVariant() {
             Cancel → type instead
           </Button>
         </View>
+        {/* E.2 — shutter flash fading over the frozen frame */}
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', inset: 0, backgroundColor: '#FFFFFF', opacity: flash }} />
       </View>
     );
   }
@@ -169,6 +198,9 @@ export default function CameraVariant() {
           Point at your fridge{'\n'}or kitchen counter
         </Text>
       </View>
+
+      {/* E.2 — pulse ring around the capture FAB (reduced motion: static ring, no loop) */}
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', bottom: 96, alignSelf: 'center', width: 72, height: 72, borderRadius: 36, borderWidth: 2, borderColor: '#C8E6C9', transform: [{ scale: reducedMotion ? 1 : pulse }] }} />
 
       {/* Capture + always-works fallback */}
       <FAB icon="camera" accessibilityLabel="Capture" onPress={onCapture}

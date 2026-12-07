@@ -9,6 +9,7 @@ import {
   getActiveInventory, addInventoryItem, updateInventoryItem as updateInventoryItemQuery,
   removeInventoryItem as removeInventoryItemQuery,
   logOutcome as logOutcomeQuery, undoOutcome as undoOutcomeQuery,
+  countActiveAddedToday,
   type InventoryItemWithDays, type NewInventoryEntry, type LogOutcomeResult,
 } from '../lib/database/queries';
 import { useImpactStore } from './impactStore';
@@ -27,6 +28,11 @@ interface InventoryState {
   isLoading: boolean;
   expiringToday: InventoryItemWithDays[];   // overdue or due today (daysRemaining <= 0)
   expiringThisWeek: InventoryItemWithDays[]; // due within 7 days after today
+  /** E.2 — id of the row just added (manual-add returns here); the pantry screen animates THAT row in. */
+  lastAddedId: number | null;
+  clearLastAdded: () => void;
+  /** E.5 row 5 — true when an ACTIVE row of this seed item was added today. Warn only; never blocks. */
+  hasActiveAddedToday: (slug: string) => boolean;
   // spec actions
   loadFromDB: () => void;
   addItem: (entry: Omit<NewInventoryEntry, 'addedVia'> & { addedVia?: NewInventoryEntry['addedVia'] }) => number | null;
@@ -60,6 +66,14 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
   isLoading: true,
   expiringToday: [],
   expiringThisWeek: [],
+  lastAddedId: null,
+  clearLastAdded: () => set({ lastAddedId: null }),
+  hasActiveAddedToday: (slug) => {
+    if (!dbRef) return false;
+    try {
+      return countActiveAddedToday(dbRef, slug, todayISO()) > 0;
+    } catch { return false; }
+  },
 
   loadFromDB: () => {
     if (!dbRef) return;
@@ -71,7 +85,7 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
   addItem: (entry) => {
     if (!dbRef) return null;
     const id = addInventoryItem(dbRef, { addedVia: 'manual', ...entry });
-    get().loadFromDB();
+    if (id != null) set({ lastAddedId: id });
     refreshAfterInventoryWrite();   // inventory changed → recipe rankings are stale
     return id;
   },
@@ -96,13 +110,20 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
     if (recipeSlug) {
       recipeId = dbRef.getFirstSync<{ id: number }>('SELECT id FROM recipes WHERE slug = ?', [recipeSlug])?.id ?? null;
     }
-    const result = logOutcomeQuery(dbRef, id, outcome, recipeId);   // idempotent inside
-    if (!result.alreadyLogged) {
+    try {
+      const result = logOutcomeQuery(dbRef, id, outcome, recipeId); // idempotent + atomic inside (BEGIN/COMMIT)
+      if (!result.alreadyLogged) {
+        get().loadFromDB();
+        useImpactStore.getState().loadAllStats();                     // recalc this/allTime/weeks + rolling 7-day activity
+        refreshNotificationSchedules().catch((err) => console.warn('[inventory] notification reschedule failed', err));
+      }
+      return result;
+    } catch (err) {
+      // E.1 rollback path: nothing half-written (the query is one transaction); resync visible state and report.
+      console.warn('[inventory] logOutcome failed', err);
       get().loadFromDB();
-      useImpactStore.getState().loadAllStats();                     // recalc this/allTime/weeks + rolling 7-day activity
-      refreshNotificationSchedules().catch((err) => console.warn('[inventory] notification reschedule failed', err));
+      return null;
     }
-    return result;
   },
 
   undoOutcome: (outcomeId) => {

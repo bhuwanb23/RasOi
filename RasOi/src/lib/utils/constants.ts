@@ -10,5 +10,11 @@ export const LABEL_NOT_SAFETY_TOOL =
 export const LABEL_OFFLINE_OK = 'Works offline — nothing leaves this phone.';
 export const CURRENCY = '₹';
 
+/** E.4 — the 50 seed name_tamil strings are UNREVIEWED (no Tamil speaker has signed off).
+ *  Hidden from the UI until this is flipped. Keep searching by Tamil text (harmless).
+ *  Flip to true ONLY after a Tamil speaker reviews all 50 names (Madurai register).
+ *  The name_tamil column and seed data stay regardless — restoring is one line. */
+export const TAMIL_NAMES_VERIFIED = false;
+
 /** Days on shelf below which an item is "use soon" (yellow) / past estimate (red). */
 export const WARN_DAYS = 4;

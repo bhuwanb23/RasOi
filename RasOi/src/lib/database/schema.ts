@@ -20,7 +20,7 @@
  *   to avoid a destructive DDL change; nothing reads or writes it.
  * PRAGMA user_version drives migrations (spec); meta keeps seed audit.
  */
-export const USER_VERSION = 6; // v1 = 4 Dec, v2 = 6 Dec (A.6) — both dev-only; dropped by migration
+export const USER_VERSION = 7; // v1 = 4 Dec, v2 = 6 Dec (A.6) — both dev-only; dropped by migration
 // v6 (7 Dec, D.6): ai_recipe_cache TEXT PK — 24 h cache for optional Gemini generations.
 // Additive only; nothing required reads or writes it (Gemini is optional, flag-gated, never auto-called).
 export const DDL = `
@@ -121,4 +121,6 @@ CREATE INDEX IF NOT EXISTS idx_inventory_expiry ON inventory(estimated_expiry);
 CREATE INDEX IF NOT EXISTS idx_inventory_food_item ON inventory(food_item_id);
 CREATE INDEX IF NOT EXISTS idx_outcomes_date ON outcomes(outcome_date);
 CREATE INDEX IF NOT EXISTS idx_recipe_history_date ON recipe_history(date_cooked);
+CREATE INDEX IF NOT EXISTS idx_inventory_item_date ON inventory(food_item_id, added_date);  -- E.6/E.5 dup-check (v7)
+
 `;
