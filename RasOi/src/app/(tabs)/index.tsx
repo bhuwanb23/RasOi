@@ -128,7 +128,7 @@ export default function HomeScreen() {
                   </View>
                 ) : null}
                 <Text style={{ color: '#BFD4C3', fontSize: 12, marginTop: spacing.xs }}>{cookTonight.cookTimeMinutes} min · {cookTonight.atRiskIngredientsUsed.length} at-risk item{cookTonight.atRiskIngredientsUsed.length === 1 ? '' : 's'}</Text>
-                <Button mode="contained" onPress={() => router.push({ pathname: `/recipe/${cookTonight.slug}`, params: { suggested: '1' } })}
+                <Button mode="contained" onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: cookTonight.slug, suggested: '1' } })}
                   style={{ backgroundColor: palette.turmeric, marginTop: spacing.sm, borderRadius: 12 }}
                   contentStyle={{ height: 52 }} labelStyle={{ color: palette.ink, fontWeight: '700', fontSize: 15 }}>COOK THIS →</Button>
                 <Button mode="text" textColor="#D6E5D9" compact onPress={() => router.push('/recipe/suggestions')}>See all recipes →</Button>

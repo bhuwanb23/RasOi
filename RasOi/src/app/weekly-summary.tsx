@@ -31,7 +31,12 @@ export default function WeeklySummaryScreen() {
   useEffect(() => { useImpactStore.getState().loadAllStats(); }, []);
 
   const currentWeekStart = isoWeekStart(todayISO());
-  const selectedWeekStart = requestedWeekStart ?? currentWeekStart;
+  const requested = Array.isArray(requestedWeekStart) ? requestedWeekStart[0] : requestedWeekStart;
+  const selectedWeekStart = requested
+    && /^\d{4}-\d{2}-\d{2}$/.test(requested)
+    && isoWeekStart(requested) === requested
+    ? requested
+    : currentWeekStart;
   const week = weeks.find((w) => w.weekStart === selectedWeekStart);
   const w = week ?? null;
 

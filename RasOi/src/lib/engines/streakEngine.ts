@@ -10,6 +10,8 @@
  *    days including today.
  *  - totalDays is ALWAYS 7. There is no loss condition, no badge, no escalation.
  */
+import { todayISO } from '../utils/dateHelpers';
+
 export interface StreakResult {
   activeDays: number;   // 0–7
   totalDays: number;    // always 7
@@ -17,7 +19,7 @@ export interface StreakResult {
   restMessage: string;  // "Rest days are fine."
 }
 
-export function calculateStreak(activeDates: string[], today: string = new Date().toISOString().slice(0, 10)): StreakResult {
+export function calculateStreak(activeDates: string[], today: string = todayISO()): StreakResult {
   const window = new Set<string>();
   const d = new Date(today + 'T00:00:00.000Z');
   for (let i = 0; i < 7; i += 1) {

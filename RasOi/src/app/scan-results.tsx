@@ -101,6 +101,7 @@ export default function ScanResultsScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [snackVisible, setSnackVisible] = useState(false);
   const [snackMessage, setSnackMessage] = useState('Saved');
+  const [submitted, setSubmitted] = useState(false);
   const globalReduceDays = useAppStore((st) => st.defaultReduceDays);
 
   const editing = items.find((i) => i.id === editId) ?? null;
@@ -135,7 +136,16 @@ export default function ScanResultsScreen() {
 
   const saveEdit = () => {
     if (!editing) return;
-    setItems((list) => list.map((i) => (i.id === editId ? { ...i, name: editName, storage: editStorage, quantity: editQty, shelfLife: seedShelfLife(editName, editStorage), suggestions: undefined, confidence: Math.max(i.confidence, 0.8) } : i)));
+    setItems((list) => list.map((i) => (i.id === editId ? {
+      ...i,
+      name: editName,
+      storage: editStorage,
+      quantity: editQty,
+      shelfLife: seedShelfLife(editName, editStorage),
+      suggestions: undefined,
+      confidence: Math.max(i.confidence, 0.8),
+      mappingMethod: 'exact',
+    } : i)));
     setEditId(null);
   };
 
@@ -149,6 +159,7 @@ export default function ScanResultsScreen() {
   const low = items.filter((i) => getItemDisplayState(i) === 'uncertain');
 
   const onAddAll = () => {
+    if (submitted) return;
     haptics.light();   // E.3 — confirms the batch was processed
     // Phase C — real batch write: one inventoryStore.addItem per confirmed row (C.1 engine, addedVia: 'scan').
     let added = 0;
@@ -164,6 +175,7 @@ export default function ScanResultsScreen() {
       });
       if (id !== null) added += 1;
     }
+    setSubmitted(true);
     setSnackVisible(true);
     setSnackMessage(`Added ${added} confirmed item${added === 1 ? '' : 's'} to your pantry`);
   };
@@ -218,7 +230,7 @@ export default function ScanResultsScreen() {
           + Add another item
         </Button>
 
-        <Button mode="contained" style={{ backgroundColor: '#2E7D32' }} disabled={high.length === 0} onPress={onAddAll}>
+        <Button mode="contained" style={{ backgroundColor: '#2E7D32' }} disabled={submitted || high.length === 0} onPress={onAddAll}>
           Add {high.length} confirmed item{high.length === 1 ? '' : 's'} to inventory
         </Button>
         <Text variant="labelSmall" style={{ color: MUT, textAlign: 'center' }}>Items are estimates and can be edited anytime in Pantry</Text>

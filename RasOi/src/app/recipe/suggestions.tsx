@@ -55,7 +55,7 @@ export default function SuggestionsScreen() {
   const recipePressHandlers = useMemo(() => {
     const map: Record<string, () => void> = {};
     for (const r of suggestedRecipes) {
-      map[r.slug] = () => router.push({ pathname: `/recipe/${r.slug}`, params: { suggested: '1' } });
+      map[r.slug] = () => router.push({ pathname: '/recipe/[id]', params: { id: r.slug, suggested: '1' } });
     }
     return map;
   }, [suggestedRecipes, router]);
