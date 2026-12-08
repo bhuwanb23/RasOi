@@ -57,10 +57,10 @@ export default function SettingsScreen() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
-      <Appbar.Header elevated={false} style={{ backgroundColor: '#FAFAF5' }}>
-        <Appbar.BackAction onPress={() => safeGoBack(router)} />
-        <Appbar.Content title="Settings" titleStyle={{ color: palette.onSurface }} />
+    <View style={{ flex: 1, backgroundColor: palette.paper }}>
+      <Appbar.Header elevated={false} style={{ backgroundColor: palette.forest }}>
+        <Appbar.BackAction onPress={() => safeGoBack(router)} iconColor={palette.chalk} />
+        <Appbar.Content title="Settings & method" titleStyle={{ color: palette.chalk, fontWeight: '700' }} subtitle="How the numbers are made" subtitleStyle={{ color: '#C6D8CB' }} />
       </Appbar.Header>
 
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>

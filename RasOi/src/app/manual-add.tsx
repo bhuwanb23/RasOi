@@ -7,11 +7,11 @@
  * quantity_g — grams are meaningless for those; the C.1 engine never sees quantity, only storage class.
  */
 import { useMemo, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import { Text, Appbar, Searchbar, List, Card, Chip, Snackbar } from 'react-native-paper';
+import { ScrollView, View, Pressable } from 'react-native';
+import { Text, Appbar, Searchbar, Chip, Snackbar } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { safeGoBack } from '../lib/utils/navigation';
-import { spacing } from '../theme';
+import { palette, spacing, radius } from '../theme';
 import { FOOD_ITEMS } from '../lib/data/foodItems';
 import { foodIcon } from '../lib/utils/foodIcons';
 import { QuickAddSheet, type QuickAddSheetItem } from '../components/common/QuickAddSheet';
@@ -22,7 +22,7 @@ import { TAMIL_NAMES_VERIFIED } from '../lib/utils/constants';
 import { haptics } from '../lib/utils/haptics';
 import { parseQuantityToGrams } from '../lib/utils/unitConversions';
 
-const MUT = '#6B6B60';
+const MUT = palette.muted;
 
 // Stepper increments per item type (B.6 spec table)
 const specFor = (slug: string, category: string): { step: number; defaultQty: number; unitLabel: string } => {
@@ -129,37 +129,53 @@ export default function ManualAddScreen() {
   const renderRow = (slug: string) => {
     const f = FOOD_ITEMS.find((i) => i.slug === slug)!;
     return (
-      <List.Item
+      <Pressable
         key={f.slug}
-        title={f.name}
-        description={TAMIL_NAMES_VERIFIED ? (f.nameTamil ?? undefined) : undefined}   // E.4 — unreviewed Tamil hidden by default
-        descriptionStyle={{ color: MUT }}
-        left={() => <Text style={{ fontSize: 22, alignSelf: 'center' }}>{foodIcon(f.slug)}</Text>}
-        right={(p) => <List.Icon {...p} icon="chevron-right" />}
         onPress={() => openSheet(f.slug)}
-      />
+        accessibilityRole="button"
+        accessibilityLabel={`Add ${f.name}`}
+        style={{ flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: spacing.md,
+          borderBottomWidth: 1, borderBottomColor: palette.rule }}
+      >
+        <Text style={{ fontSize: 22, width: 36 }}>{foodIcon(f.slug)}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: palette.ink, fontSize: 15, fontWeight: '500' }}>{f.name}</Text>
+          {TAMIL_NAMES_VERIFIED && f.nameTamil ? <Text style={{ color: MUT, fontSize: 12 }}>{f.nameTamil}</Text> : null}
+        </View>
+        <Text style={{ color: palette.muted, fontSize: 18 }}>›</Text>
+      </Pressable>
     );
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
-      <Appbar.Header elevated={false} style={{ backgroundColor: '#FAFAF5' }}>
-        <Appbar.BackAction onPress={() => safeGoBack(router)} />
-        <Appbar.Content title="Add Items" titleStyle={{ color: '#1A1A1A' }} />
-      </Appbar.Header>
+    <View style={{ flex: 1, backgroundColor: palette.paper }}>
+      <View style={{ backgroundColor: palette.forest, paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.lg }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Appbar.BackAction onPress={() => safeGoBack(router)} iconColor={palette.chalk} />
+          <View>
+            <Text style={{ color: palette.turmeric, fontSize: 10, fontWeight: '700', letterSpacing: 1.3 }}>PANTRY · TYPE TO ADD</Text>
+            <Text style={{ color: palette.chalk, fontSize: 22, fontWeight: '700', marginTop: 3 }}>Add to your kitchen</Text>
+          </View>
+        </View>
+        <Text style={{ color: '#C6D8CB', fontSize: 13, marginTop: spacing.sm }}>Type a name, then choose where it lives. The estimate is set from today.</Text>
+      </View>
 
-      <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.xs }}>
-        <Searchbar ref={searchRef} autoFocus placeholder="Search (English or Tamil)" value={query} onChangeText={setQuery} accessibilityLabel="Search food items" />
+      <View style={{ paddingHorizontal: spacing.md, marginTop: -spacing.md }}>
+        <Searchbar ref={searchRef} autoFocus placeholder="Search (English or Tamil)" value={query} onChangeText={setQuery}
+          accessibilityLabel="Search food items"
+          style={{ backgroundColor: palette.surface, borderRadius: radius.md, borderWidth: 1, borderColor: palette.rule, elevation: 2 }}
+          inputStyle={{ color: palette.ink, fontSize: 15 }} placeholderTextColor={palette.muted} iconColor={palette.muted} />
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl, gap: spacing.xs }} keyboardShouldPersistTaps="handled">
         {!q && recentlyAdded.length > 0 ? (
           <>
-            <List.Subheader style={{ textTransform: 'uppercase', color: MUT }}>Recently added</List.Subheader>
+            <Text style={{ color: MUT, fontSize: 11, fontWeight: '700', letterSpacing: 1.1, paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>Recently added</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.md, gap: spacing.xs }}>
               {recentlyAdded.map((slug) => {
                 const f = FOOD_ITEMS.find((i) => i.slug === slug);
-                return f ? <Chip key={slug} icon={() => <Text>{foodIcon(slug)}</Text>} onPress={() => openSheet(slug)}>{f.name}</Chip> : null;
+                return f ? <Chip key={slug} icon={() => <Text>{foodIcon(slug)}</Text>} onPress={() => openSheet(slug)}
+                  style={{ backgroundColor: palette.surface, borderColor: palette.rule }} textStyle={{ color: palette.ink }}>{f.name}</Chip> : null;
               })}
             </ScrollView>
           </>
@@ -167,20 +183,20 @@ export default function ManualAddScreen() {
 
         {q ? (
           <>
-            <List.Subheader style={{ textTransform: 'uppercase', color: MUT }}>Results</List.Subheader>
-            <Card mode="outlined" style={{ marginHorizontal: spacing.md, borderRadius: 16, borderColor: '#E2E2D8' }}>
+            <Text style={{ color: MUT, fontSize: 11, fontWeight: '700', letterSpacing: 1.1, paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>Results</Text>
+            <View style={{ marginHorizontal: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.rule, backgroundColor: palette.surface, overflow: 'hidden' }}>
               {searchResults.length > 0 ? searchResults.map((f) => renderRow(f.slug)) : (
                 <Text variant="bodyMedium" style={{ color: MUT, padding: spacing.md }}>Nothing matches “{query.trim()}”. More items are coming soon.</Text>
               )}
-            </Card>
+            </View>
           </>
         ) : (
           GROUPS.map((group) => (
             <View key={group.title}>
-              <List.Subheader style={{ textTransform: 'uppercase', color: MUT }}>{group.title}</List.Subheader>
-              <Card mode="outlined" style={{ marginHorizontal: spacing.md, borderRadius: 16, borderColor: '#E2E2D8' }}>
+              <Text style={{ color: MUT, fontSize: 11, fontWeight: '700', letterSpacing: 1.1, paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>{group.title}</Text>
+              <View style={{ marginHorizontal: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: palette.rule, backgroundColor: palette.surface, overflow: 'hidden' }}>
                 {group.items.map((f) => renderRow(f.slug))}
-              </Card>
+              </View>
             </View>
           ))
         )}

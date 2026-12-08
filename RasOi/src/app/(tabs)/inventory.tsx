@@ -223,11 +223,11 @@ export default function InventoryScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
-      <Appbar.Header elevated={false} style={{ backgroundColor: '#FAFAF5' }}>
-        <Appbar.Content title="Pantry" subtitle={`ரசோய் — ${items.length} item${items.length === 1 ? '' : 's'}`} titleStyle={{ color: palette.onSurface }} subtitleStyle={{ color: MUT }} />
-        <Appbar.Action icon="magnify" color={MUT} onPress={() => setSearchOpen((v) => !v)} accessibilityLabel="Search pantry" />
-        <Appbar.Action icon="plus" color={MUT} onPress={() => router.push('/manual-add')} accessibilityLabel="Add item" />
+    <View style={{ flex: 1, backgroundColor: palette.paper }}>
+      <Appbar.Header elevated={false} style={{ backgroundColor: palette.forest }}>
+        <Appbar.Content title="PANTRY" subtitle={`${items.length} item${items.length === 1 ? '' : 's'} on hand`} titleStyle={{ color: palette.chalk, fontWeight: '700', letterSpacing: 1 }} subtitleStyle={{ color: '#C6D8CB' }} />
+        <Appbar.Action icon="magnify" color={palette.chalk} onPress={() => setSearchOpen((v) => !v)} accessibilityLabel="Search pantry" />
+        <Appbar.Action icon="plus" color={palette.turmeric} onPress={() => router.push('/manual-add')} accessibilityLabel="Add item" />
       </Appbar.Header>
 
       {searchOpen ? (

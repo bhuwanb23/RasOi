@@ -1,184 +1,190 @@
 /**
- * B.2 — Home / Dashboard. LIVE: Use-Soon queue (inventoryStore.items — daysRemaining ≤ 0
- * first, ≤ 6 days after), "Cook this first" (C.2 engine), "This week" teaser (C.3/C.8 impactStore).
- * Metric labels are absolute (see decision-log): never "₹ saved", never point-CO₂e.
+ * B.2 — Home / "Tonight" (Kitchen Ledger world, 7 Dec 2026).
+ * LIVE: Use-Soon queue, cookTonightRecipe (C.2), thisWeek (C.3/C.8).
+ * Every number is an exact count or a labelled estimate — never "saved".
  */
 import { useEffect } from 'react';
-import { ScrollView, View } from 'react-native';
-import { Text, Appbar, Card, List, Button, Chip, IconButton } from 'react-native-paper';
+import { ScrollView, View, Pressable, useWindowDimensions } from 'react-native';
+import { Text, IconButton, Button } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useRecipeStore } from '../../stores/recipeStore';
 import { useImpactStore } from '../../stores/impactStore';
 import { useInventoryStore } from '../../stores/inventoryStore';
-import { palette, spacing } from '../../theme';
-import { UrgencyChip } from '../../components/common/UrgencyChip';
+import { palette, spacing, radius } from '../../theme';
 import { Skeleton, SkeletonRow } from '../../components/common/Skeleton';
-import { EmptyState } from '../../components/common/EmptyState';
 import { foodIcon } from '../../lib/utils/foodIcons';
 import { formatCO2e, formatRupees } from '../../lib/utils/formatters';
 
-const COLOR_TEXT = '#1A1A1A';
-const COLOR_MUTED = '#6B6B60';
-const URGENCY_TEXT = { critical: '#C62828', warning: '#B26A00', safe: '#2E7D32' } as const;
+const dayTone = (days: number | null) =>
+  days === null ? palette.muted : days <= 0 ? palette.urgencyCritical : days <= 2 ? palette.urgencyWarning : palette.urgencySafe;
+
+function LedgerCell({ value, label, note }: { value: string; label: string; note?: string }) {
+  return (
+    <View style={{ flex: 1, paddingHorizontal: spacing.xs, minWidth: 0 }}>
+      <Text style={{ color: palette.ink, fontSize: 17, fontWeight: '700', letterSpacing: -0.4, fontVariant: ['tabular-nums'] }} numberOfLines={2}>{value}</Text>
+      <Text style={{ color: palette.muted, fontSize: 11, fontWeight: '600', marginTop: 3 }} numberOfLines={2}>{label}</Text>
+      {note ? <Text style={{ color: palette.muted, fontSize: 10, marginTop: 1 }}>{note}</Text> : null}
+    </View>
+  );
+}
+
+function Masthead({ onSettings }: { onSettings: () => void }) {
+  return (
+    <View style={{ backgroundColor: palette.forest, paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xl }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <View>
+          <Text style={{ color: palette.turmeric, fontSize: 11, fontWeight: '700', letterSpacing: 1.4 }}>TONIGHT · YOUR KITCHEN</Text>
+          <Text style={{ color: palette.chalk, fontSize: 30, fontWeight: '700', marginTop: 8, letterSpacing: -0.4 }}>Cook what expires first.</Text>
+          <Text style={{ color: '#C6D8CB', fontSize: 14, marginTop: 6, lineHeight: 20 }}>One decision, made with what you already have.</Text>
+        </View>
+        <IconButton icon="cog-outline" iconColor={palette.chalk} size={22} onPress={onSettings} accessibilityLabel="Settings" style={{ margin: -8 }} />
+      </View>
+    </View>
+  );
+}
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const wide = width >= 600;
   const cookTonight = useRecipeStore((st) => st.cookTonightRecipe);
   const thisWeek = useImpactStore((st) => st.thisWeek);
   const items = useInventoryStore((st) => st.items);
   const isLoading = useInventoryStore((st) => st.isLoading);
+
   useEffect(() => {
     useInventoryStore.getState().loadFromDB();
     useRecipeStore.getState().calculateSuggestions();
     useImpactStore.getState().loadAllStats();
   }, []);
 
-  const useSoon = items.filter((i) => i.daysRemaining !== null && i.daysRemaining <= 6).slice(0, 4);
-  const extraSoon = items.filter((i) => i.daysRemaining !== null && i.daysRemaining <= 6).length - useSoon.length;
+  const due = items.filter((i) => i.daysRemaining !== null && i.daysRemaining <= 6);
+  const useSoon = due.slice(0, 5);
+  const extraSoon = due.length - useSoon.length;
 
-  // E.1 — first populate only. Lists hydrate synchronously from SQLite after mount, so this
-  // shows for a heartbeat at most; it exists so slow devices never see a blank dashboard.
-  if (isLoading) {
-    return (
-      <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
-        <Appbar.Header elevated={false} style={{ backgroundColor: '#FAFAF5' }}>
-          <Appbar.Content title="RasOi" titleStyle={{ color: '#2E7D32', fontWeight: '700' }} subtitle="ரசோய்" subtitleStyle={{ color: COLOR_MUTED }} />
-        </Appbar.Header>
-        <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl, gap: spacing.sm }}>
-          <List.Subheader style={{ textTransform: 'uppercase', color: COLOR_MUTED, paddingBottom: 0 }}>Use soon</List.Subheader>
-          <Card mode="outlined" style={{ marginHorizontal: spacing.md, borderRadius: 16, borderColor: palette.surfaceVariant }}>
-            {[0, 1, 2].map((i) => <SkeletonRow key={i} />)}
-          </Card>
-          <List.Subheader style={{ textTransform: 'uppercase', color: COLOR_MUTED, paddingBottom: 0 }}>Cook this first</List.Subheader>
-          <Card mode="elevated" elevation={2} style={{ marginHorizontal: spacing.md, borderRadius: 16, marginTop: spacing.sm }}>
-            <Card.Content style={{ gap: spacing.xs }}>
-              <Skeleton width="40%" height={14} />
-              <Skeleton width="75%" height={22} />
-              <Skeleton width="100%" height={14} />
-              <Skeleton width="60%" height={14} />
-            </Card.Content>
-          </Card>
-          <List.Subheader style={{ textTransform: 'uppercase', color: COLOR_MUTED, paddingBottom: 0 }}>This week</List.Subheader>
-          <Card mode="outlined" style={{ marginHorizontal: spacing.md, borderRadius: 16 }}>
-            <Card.Content style={{ gap: spacing.sm }}>
-              <Skeleton width="45%" height={16} />
-              <Skeleton width="70%" height={22} />
-              <Skeleton width="35%" height={16} />
-            </Card.Content>
-          </Card>
-        </ScrollView>
-      </View>
-    );
-  }
-
-  return (
-    <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
-      <Appbar.Header elevated={false} style={{ backgroundColor: '#FAFAF5' }}>
-        <Appbar.Content
-          title="RasOi"
-          titleStyle={{ color: '#2E7D32', fontWeight: '700' }}
-          subtitle="ரசோய்"
-          subtitleStyle={{ color: COLOR_MUTED }}
-        />
-        <IconButton icon="cog" iconColor={COLOR_MUTED} onPress={() => router.push('/settings')} accessibilityLabel="Settings" />
-      </Appbar.Header>
-
-      <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl, gap: spacing.sm }}>
-
-        {/* Section 1 — Use soon queue */}
-        <List.Subheader style={{ textTransform: 'uppercase', color: COLOR_MUTED, paddingBottom: 0 }}>Use soon</List.Subheader>
+  const body = (
+    <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.lg }}>
+      {/* Use-first rail — an urgency strip, not a card */}
+      <View>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: spacing.sm }}>
+          <Text style={{ color: palette.ink, fontSize: 12, fontWeight: '700', letterSpacing: 1.1 }}>USE FIRST</Text>
+          {due.length > 0 ? <Text style={{ color: palette.muted, fontSize: 12 }}>{due.length} item{due.length === 1 ? '' : 's'} in the window</Text> : null}
+        </View>
         {useSoon.length > 0 ? (
-          <Card mode="outlined" style={{ marginHorizontal: spacing.md, borderRadius: 16, borderColor: palette.surfaceVariant }}>
-            {useSoon.map((item, i) => (
-              <View key={item.id}>
-                {i > 0 ? <View style={{ height: 1, backgroundColor: palette.surfaceVariant, marginHorizontal: spacing.md }} /> : null}
-                <List.Item
-                  title={item.name}
-                  description={item.storage_method === 'freezer' ? 'Freezer' : item.storage_method === 'counter' ? 'Counter' : 'Fridge'}
-                  left={() => <Text style={{ fontSize: 22, alignSelf: 'center', paddingLeft: spacing.sm }}>{foodIcon(item.food_item_slug)}</Text>}
-                  right={() => <View style={{ justifyContent: 'center', paddingRight: spacing.sm }}><UrgencyChip daysLeft={item.daysRemaining} size="sm" /></View>}
-                  onPress={() => router.push('/(tabs)/inventory')}
-                />
-              </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingRight: spacing.lg }}>
+            {useSoon.map((item) => (
+              <Pressable
+                key={item.id}
+                onPress={() => router.push('/(tabs)/inventory')}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.name}, ${item.daysRemaining} days left (estimated)`}
+                style={{ width: 128, minHeight: 108, backgroundColor: palette.surface, borderRadius: radius.lg, padding: spacing.md,
+                  shadowColor: '#0A2A18', shadowOpacity: 0.10, shadowRadius: 12, shadowOffset: { width: 0, height: 4 },
+                  borderWidth: 1, borderColor: palette.rule }}
+              >
+                <Text style={{ fontSize: 26 }}>{foodIcon(item.food_item_slug)}</Text>
+                <Text style={{ color: palette.ink, fontSize: 14, fontWeight: '600', marginTop: spacing.sm }} numberOfLines={1}>{item.name}</Text>
+                <Text style={{ color: dayTone(item.daysRemaining), fontSize: 12, fontWeight: '700', marginTop: 4 }}>
+                  {item.daysRemaining !== null && item.daysRemaining <= 0 ? 'USE TODAY (est.)' : `~${item.daysRemaining}d left (est.)`}
+                </Text>
+              </Pressable>
             ))}
-            <Button mode="text" textColor="#2E7D32" onPress={() => router.push('/(tabs)/inventory')} style={{ alignSelf: 'flex-start', marginLeft: spacing.sm, marginBottom: spacing.xs }}>
-              {extraSoon > 0 ? `+ ${extraSoon} more items expiring this week →` : 'See pantry →'}
-            </Button>
-          </Card>
+            {extraSoon > 0 ? (
+              <Pressable onPress={() => router.push('/(tabs)/inventory')} style={{ width: 96, justifyContent: 'center', alignItems: 'center' }} accessibilityRole="button">
+                <Text style={{ color: palette.muted, fontSize: 13, fontWeight: '600' }}>+{extraSoon} more →</Text>
+              </Pressable>
+            ) : null}
+          </ScrollView>
         ) : (
-          <Card mode="outlined" style={{ marginHorizontal: spacing.md, borderRadius: 16 }}>
-            <EmptyState icon="🎉" title="Nothing expiring soon" body="Your kitchen is in good shape. Add items when you bring groceries home." actionLabel="Add Items →" onAction={() => router.push('/manual-add')} />
-          </Card>
+          <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'center' : 'flex-start', justifyContent: 'space-between', gap: spacing.sm, minHeight: 56 }}>
+            <Text style={{ color: palette.muted, fontSize: 14, flex: wide ? 1 : undefined }}>Nothing is close to expiry. Add groceries when you bring them home.</Text>
+            <Button mode="text" textColor={palette.primary} compact onPress={() => router.push('/manual-add')} style={{ marginLeft: wide ? 0 : -12 }}>Add items →</Button>
+          </View>
         )}
+      </View>
 
-        {/* Section 2 — Cook this first (LIVE: C.2 engine via recipeStore; honest score, no hidden math) */}
-        <Card mode="elevated" elevation={2} style={{ marginHorizontal: spacing.md, borderRadius: 16, marginTop: spacing.sm }}>
-          <Card.Content style={{ gap: spacing.xs }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text variant="labelLarge" style={{ textTransform: 'uppercase', color: COLOR_MUTED }}>Cook this first</Text>
-              {cookTonight && cookTonight.score > 0 ? (
-                <Chip compact style={{ backgroundColor: '#C8E6C9' }} textStyle={{ color: '#2E7D32', fontSize: 11 }}>#1 BEST MATCH</Chip>
-              ) : null}
-            </View>
+      <View style={{ flexDirection: wide ? 'row' : 'column', gap: spacing.lg, alignItems: wide ? 'flex-start' : 'stretch' }}>
+        {/* Cook ticket — the primary object */}
+        <View style={{ flex: wide ? 1.2 : undefined, backgroundColor: palette.forestSoft, borderRadius: 20, overflow: 'hidden',
+          shadowColor: '#0A2A18', shadowOpacity: 0.18, shadowRadius: 16, shadowOffset: { width: 0, height: 6 } }}>
+          <View style={{ height: 5, backgroundColor: palette.turmeric }} />
+          <View style={{ padding: spacing.lg, gap: spacing.sm }}>
+            <Text style={{ color: palette.turmeric, fontSize: 11, fontWeight: '700', letterSpacing: 1.3 }}>TONIGHT&apos;S PICK</Text>
             {cookTonight ? (
               <>
-                <Text variant="titleMedium" style={{ color: COLOR_TEXT }}>🍳 {cookTonight.recipeName}</Text>
-                <Text variant="bodySmall" style={{ color: COLOR_MUTED }}>{cookTonight.scoreExplanation}{cookTonight.score > 0 ? '' : ' (recipe shown anyway — nothing urgent to use)'}</Text>
+                <Text style={{ color: palette.chalk, fontSize: 25, fontWeight: '700', lineHeight: 31 }}>{cookTonight.recipeName}</Text>
+                <Text style={{ color: '#D6E5D9', fontSize: 13, lineHeight: 19 }}>
+                  {cookTonight.scoreExplanation}{cookTonight.score > 0 ? '' : ' · nothing urgent to use, shown anyway'}
+                </Text>
                 {cookTonight.atRiskIngredientsUsed.length > 0 ? (
-                  <>
-                    <Text variant="labelLarge" style={{ color: COLOR_MUTED }}>Uses:</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: 2 }}>
                     {cookTonight.atRiskIngredientsUsed.map((ing) => (
-                      <Text key={ing.name} variant="bodyMedium" style={{ color: URGENCY_TEXT[ing.urgency] }}>
-                        ● {ing.name} ({ing.daysLeft <= 0 ? 'use today' : `~${ing.daysLeft} days left`})
-                      </Text>
+                      <View key={ing.name} style={{ backgroundColor: 'rgba(255,255,255,0.10)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
+                        <Text style={{ color: palette.chalk, fontSize: 11, fontWeight: '600' }}>
+                          ● {ing.name} · {ing.daysLeft <= 0 ? 'today' : `~${ing.daysLeft}d`} (est.)
+                        </Text>
+                      </View>
                     ))}
-                  </>
+                  </View>
                 ) : null}
-                <Text variant="labelLarge" style={{ color: COLOR_MUTED }}>{cookTonight.cookTimeMinutes} min · {cookTonight.atRiskIngredientsUsed.length} at-risk item{cookTonight.atRiskIngredientsUsed.length === 1 ? '' : 's'}</Text>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.xs }}>
-                  <Button mode="outlined" textColor="#2E7D32" style={{ borderColor: '#2E7D32' }} onPress={() => router.push(`/recipe/${cookTonight.slug}`)}>See Recipe</Button>
-                  <Button mode="text" textColor="#2E7D32" onPress={() => router.push('/recipe/suggestions')}>More Recipes →</Button>
-                </View>
+                <Text style={{ color: '#BFD4C3', fontSize: 12, marginTop: spacing.xs }}>{cookTonight.cookTimeMinutes} min · {cookTonight.atRiskIngredientsUsed.length} at-risk item{cookTonight.atRiskIngredientsUsed.length === 1 ? '' : 's'}</Text>
+                <Button mode="contained" onPress={() => router.push(`/recipe/${cookTonight.slug}`)}
+                  style={{ backgroundColor: palette.turmeric, marginTop: spacing.sm, borderRadius: 12 }}
+                  contentStyle={{ height: 52 }} labelStyle={{ color: palette.ink, fontWeight: '700', fontSize: 15 }}>COOK THIS →</Button>
+                <Button mode="text" textColor="#D6E5D9" compact onPress={() => router.push('/recipe/suggestions')}>See all recipes →</Button>
               </>
             ) : (
               <>
-                <Text variant="titleMedium" style={{ color: COLOR_TEXT }}>Nothing to match yet</Text>
-                <Text variant="bodyMedium" style={{ color: COLOR_MUTED }}>Add what&apos;s in your kitchen and RasOi will suggest what to cook first. Even one item helps.</Text>
-                <Button mode="outlined" textColor="#2E7D32" style={{ borderColor: '#2E7D32', alignSelf: 'flex-start' }} onPress={() => router.push('/manual-add')}>Add Items →</Button>
+                <Text style={{ color: palette.chalk, fontSize: 21, fontWeight: '600' }}>Nothing to match yet</Text>
+                <Text style={{ color: '#D6E5D9', fontSize: 14, lineHeight: 20 }}>Add what&apos;s in your kitchen and RasOi will suggest what to cook first.</Text>
+                <Button mode="contained" onPress={() => router.push('/manual-add')}
+                  style={{ backgroundColor: palette.turmeric, marginTop: spacing.sm, borderRadius: 12, alignSelf: 'flex-start' }}
+                  contentStyle={{ height: 48 }} labelStyle={{ color: palette.ink, fontWeight: '700' }}>Add your first items →</Button>
               </>
             )}
-          </Card.Content>
-        </Card>
+          </View>
+        </View>
 
-        {/* Section 3 — This week impact teaser (absolute labels; no savings framing) */}
-        <List.Subheader style={{ textTransform: 'uppercase', color: COLOR_MUTED, paddingBottom: 0 }}>This week</List.Subheader>
-        <Card mode="outlined" onPress={() => router.push('/(tabs)/impact')} style={{ marginHorizontal: spacing.md, borderRadius: 16, borderColor: palette.surfaceVariant }}>
-          <Card.Content style={{ gap: spacing.sm }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <Text variant="bodyLarge" style={{ color: COLOR_TEXT }}>Items used</Text>
-              <Text variant="bodyLarge">
-                <Text style={{ color: '#4CAF50', fontWeight: '700' }}>{thisWeek.itemsUsed}</Text>
-                <Text style={{ color: COLOR_MUTED }}> of {thisWeek.itemsTotal}</Text>
-              </Text>
+        {/* Ledger strip — exact counts and labelled estimates */}
+        <View style={{ flex: wide ? 1 : undefined, backgroundColor: palette.surface, borderRadius: 18, padding: spacing.md,
+          borderWidth: 1, borderColor: palette.rule }}>
+          <Text style={{ color: palette.ink, fontSize: 12, fontWeight: '700', letterSpacing: 1.1, marginBottom: spacing.sm }}>THIS WEEK · THE LEDGER</Text>
+          <Pressable onPress={() => router.push('/(tabs)/impact')} accessibilityRole="button" accessibilityLabel="Open impact details">
+            <View style={{ flexDirection: 'row' }}>
+              <LedgerCell value={`${thisWeek.itemsUsed} of ${thisWeek.itemsTotal}`} label="Items used" />
+              <View style={{ width: 1, backgroundColor: palette.rule }} />
+              <LedgerCell value={`~₹${formatRupees(thisWeek.foodCookedRupees)}`} label="Food cooked" note="(est.)" />
+              <View style={{ width: 1, backgroundColor: palette.rule }} />
+              <LedgerCell value={`~${formatCO2e(thisWeek.co2eLow)}–${formatCO2e(thisWeek.co2eHigh)}`} label="CO₂e scenario" note="kg (est.)" />
             </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <Text variant="bodyLarge" style={{ color: COLOR_TEXT }}>Food cooked</Text>
-              <Text variant="bodyLarge" style={{ color: COLOR_TEXT }}>~₹{formatRupees(thisWeek.foodCookedRupees)} (est.)</Text>
-            </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <Text variant="bodyLarge" style={{ color: COLOR_TEXT }}>CO₂e range</Text>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text variant="bodyLarge" style={{ color: COLOR_TEXT }}>~{formatCO2e(thisWeek.co2eLow)}–{formatCO2e(thisWeek.co2eHigh)} kg</Text>
-                <Text variant="labelSmall" style={{ color: COLOR_MUTED }}>(est.)</Text>
-              </View>
-            </View>
-            <Button mode="text" textColor={COLOR_MUTED} compact onPress={() => router.push('/settings')} style={{ alignSelf: 'flex-start' }}>
-              Estimates · method in Settings →
-            </Button>
-          </Card.Content>
-        </Card>
+          </Pressable>
+          <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" accessibilityLabel="How we calculate">
+            <Text style={{ color: palette.muted, fontSize: 12, fontWeight: '600', marginTop: spacing.sm }}>How we calculate →</Text>
+          </Pressable>
+        </View>
+      </View>
 
-      </ScrollView>
+      <Text style={{ color: palette.muted, fontSize: 11, lineHeight: 16 }}>Estimates, not measurements. When in doubt, discard — FSSAI use-by dates win.</Text>
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: palette.paper }}>
+      <Masthead onSettings={() => router.push('/settings')} />
+      {isLoading ? (
+        <View style={{ padding: spacing.lg, gap: spacing.md }}>
+          <Skeleton width="40%" height={12} />
+          <View style={{ backgroundColor: palette.surface, borderRadius: 16, padding: spacing.sm }}>{[0, 1, 2].map((i) => <SkeletonRow key={i} />)}</View>
+          <Skeleton width="30%" height={12} />
+          <View style={{ backgroundColor: palette.forestSoft, borderRadius: 16, padding: spacing.lg, gap: spacing.sm }}>
+            <Skeleton width="60%" height={26} />
+            <Skeleton width="100%" height={14} />
+            <Skeleton width="80%" height={14} />
+          </View>
+        </View>
+      ) : (
+        <ScrollView contentContainerStyle={{ flexGrow: 1 }}>{body}</ScrollView>
+      )}
     </View>
   );
 }

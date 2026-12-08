@@ -11,12 +11,12 @@ import { useReducedMotion } from '../hooks/useReducedMotion';
 import { Text, Button } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../stores/appStore';
-import { spacing } from '../theme';
+import { palette, spacing } from '../theme';
 
-const COLOR_TEXT = '#1A1A1A';
-const COLOR_MUTED = '#6B6B60';
-const COLOR_PRIMARY = '#2E7D32';
-const COLOR_DOT_OFF = '#C8E6C9';
+const COLOR_TEXT = palette.chalk;
+const COLOR_MUTED = '#C6D8CB';
+const COLOR_PRIMARY = palette.turmeric;
+const COLOR_DOT_OFF = '#3B6B50';
 
 /** E.2 — the active dot eases into its pill; inactive dots shrink back. Reduced motion → instant. */
 function Dot({ active }: { active: boolean }) {
@@ -75,7 +75,7 @@ export default function Onboarding() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
+    <View style={{ flex: 1, backgroundColor: palette.forest }}>
       <ScrollView ref={scrollRef} horizontal pagingEnabled scrollEnabled={false} showsHorizontalScrollIndicator={false} style={{ flex: 1 }}>
 
         {/* Slide 1 — The problem, warmly stated */}
@@ -114,7 +114,7 @@ export default function Onboarding() {
             Track what you actually cooked —{'\n'}shown as honest estimates for your{'\n'}wallet and the planet.
           </Text>
           <View style={{ flex: 1 }} />
-          <Button mode="contained" style={{ backgroundColor: COLOR_PRIMARY }} onPress={goToAdd}>Add Your First Item →</Button>
+          <Button mode="contained" style={{ backgroundColor: COLOR_PRIMARY, borderRadius: 12 }} contentStyle={{ height: 52 }} labelStyle={{ color: palette.ink, fontWeight: '700' }} onPress={goToAdd}>Add Your First Item →</Button>
           <Text variant="labelSmall" style={{ color: COLOR_MUTED, textAlign: 'center', marginBottom: spacing.md }}>Estimates only · method explained in Settings</Text>
         </View>
 

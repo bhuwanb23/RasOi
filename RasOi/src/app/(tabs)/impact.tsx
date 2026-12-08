@@ -29,9 +29,9 @@ export default function ImpactScreen() {
   useEffect(() => { useImpactStore.getState().loadAllStats(); }, []);
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
-      <Appbar.Header elevated={false} style={{ backgroundColor: '#FAFAF5' }}>
-        <Appbar.Content title="Your Impact" titleStyle={{ color: palette.onSurface }} />
+    <View style={{ flex: 1, backgroundColor: palette.paper }}>
+      <Appbar.Header elevated={false} style={{ backgroundColor: palette.forest }}>
+        <Appbar.Content title="TRACKED, NOT PROMISED" subtitle="What your kitchen logged" titleStyle={{ color: palette.chalk, fontWeight: '700', letterSpacing: 1, fontSize: 17 }} subtitleStyle={{ color: '#C6D8CB' }} />
       </Appbar.Header>
 
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl, gap: spacing.sm }}>

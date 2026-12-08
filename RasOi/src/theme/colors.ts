@@ -1,44 +1,52 @@
 /**
- * RasOi palette — A.5 spec (6 Dec 2026). "Kitchen Herb Green" + "Warm Turmeric".
- * Semantic urgency and outcome colors are the backbone of the UI.
- * "Deliberately NO red for tossed" — forgiveness over punishment.
- * Derived tints (*Bg) added for chips/badges; every fg/bg pair reviewed for AA at QA.
+ * RasOi "Kitchen Ledger" palette (7 Dec 2026).
+ * Deep herb green panels + warm paper + turmeric action. Material 3 roles are derived from
+ * these values in theme.ts. Urgency and outcome colors are semantic and must keep their
+ * documented contrast: Tossed is grey, never red.
  */
 export const palette = {
-  // Primary — Kitchen Herb Green
-  primary: '#2E7D32',
-  primaryLight: '#60AD5E',
-  primaryDark: '#005005',
-  primaryContainer: '#C8E6C9',
+  // Brand roles — forest / paper / turmeric
+  primary: '#103B22',
+  primaryLight: '#1C4A31',
+  primaryDark: '#0A2A18',
+  primaryContainer: '#D8EAD9',
   onPrimary: '#FFFFFF',
-  onPrimaryContainer: '#1B5E20',
-  // Secondary — Warm Turmeric
-  secondary: '#F9A825',
-  secondaryContainer: '#FFF8E1',
-  onSecondary: '#1A1A1A',
+  onPrimaryContainer: '#123A22',
+  secondary: '#E39B18',
+  secondaryContainer: '#FFF1D6',
+  onSecondary: '#17231B',
+  // Named materials (used by the ledger composition)
+  forest: '#103B22',
+  forestSoft: '#1C4A31',
+  turmeric: '#E39B18',
+  ink: '#17231B',
+  paper: '#F6F3EA',
+  chalk: '#FFFFFF',
+  muted: '#5E6B61',
+  rule: '#D8D6CB',
   // Semantic urgency system
-  urgencySafe: '#4CAF50',      // 3+ days remaining
-  urgencyWarning: '#FF9800',   // 1–2 days
-  urgencyCritical: '#F44336',  // today or overdue
-  urgencyFrozen: '#42A5F5',    // frozen by user
+  urgencySafe: '#2E7D32',
+  urgencyWarning: '#B26A00',
+  urgencyCritical: '#C44436',
+  urgencyFrozen: '#2D6FA3',
   // Outcome colors (tossed is deliberately NOT red)
-  outcomeUsed: '#4CAF50',
-  outcomeFrozen: '#42A5F5',
-  outcomeStillHave: '#FF9800', // reused only as outcome accent for "partial", label kept honest
+  outcomeUsed: '#2E7D32',
+  outcomeFrozen: '#2D6FA3',
+  outcomeStillHave: '#B26A00',
   outcomeTossed: '#9E9E9E',
-  // Surface colors
-  background: '#FAFAF5',
+  // Surface roles
+  background: '#F6F3EA',
   surface: '#FFFFFF',
-  surfaceVariant: '#F5F5F0',
-  outline: '#C8C8C0',
-  onBackground: '#1A1A1A',
-  onSurface: '#1A1A1A',
-  onSurfaceVariant: '#6B6B60',
-  // Derived chip/badge backgrounds (documented derivations, AA-reviewed with onBackground text)
-  urgencySafeBg: '#E8F5E9',
-  urgencyWarningBg: '#FFF3E0',
-  urgencyCriticalBg: '#FDE5E3',
-  urgencyFrozenBg: '#E3F2FD',
-  onUrgencyFill: '#1A1A1A',
+  surfaceVariant: '#EDEBE1',
+  outline: '#D8D6CB',
+  onBackground: '#17231B',
+  onSurface: '#17231B',
+  onSurfaceVariant: '#5E6B61',
+  // Derived chip/badge backgrounds (documented derivations, AA-reviewed with dark text)
+  urgencySafeBg: '#E3F1E4',
+  urgencyWarningBg: '#FFF0D8',
+  urgencyCriticalBg: '#FBE6E3',
+  urgencyFrozenBg: '#E3F0FA',
+  onUrgencyFill: '#17231B',
 } as const;
 export type AppColors = typeof palette;
