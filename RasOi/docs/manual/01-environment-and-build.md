@@ -12,7 +12,7 @@ git status   # expect: clean
 
 ## 1.2 Node + deps
 
-Node ≥ 22.13.0 (SDK 58 requirement; verified here on `v24.6.0`; v20 only warns). **Plain `npm install` fails on Expo SDK 58 peer resolution — use:**
+Node ≥ 22.13.0 (SDK 58 requirement; verified here on `v24.6.0`; v20 only warns). A committed `RasOi/.npmrc` sets `legacy-peer-deps=true` (plain `npm install` otherwise fails on the `cactus-react-native`/`react-native-nitro-modules` peer clash, and EAS cloud builds run bare `npm ci`). The explicit flag is still safe:
 
 ```bash
 npm install --legacy-peer-deps

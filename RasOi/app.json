@@ -52,6 +52,18 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "description": "Use-it-first kitchen companion — scan or type what is on hand, cook what is about to spoil, see it honestly."
+    "description": "Use-it-first kitchen companion — scan or type what is on hand, cook what is about to spoil, see it honestly.",
+    "extra": {
+      "geminiApiKey": {},
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "2f111961-fef0-4320-82a2-c00cd95161e4"
+      }
+    },
+    "owner": "expoacc1"
   }
 }
