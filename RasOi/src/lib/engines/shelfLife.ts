@@ -37,6 +37,7 @@ export interface ShelfLifeInput {
   addedDate: string;              // ISO date string
   userReduceDays?: number;        // 0 by default; user can subtract days
   tipApplied?: boolean;           // only matters when the item carries a heuristic multiplier
+  allowFreezerFallback?: boolean; // false for a freeze outcome: unknown freezer data stays unknown
   today?: string;                 // ISO date; defaults to now (injectable for tests)
 }
 
@@ -77,7 +78,10 @@ export function calculateShelfLife(input: ShelfLifeInput): ShelfLifeOutput {
   else if (storageMethod === 'counter') base = foodItem.shelfLifeCounterDays ?? null;
   else {
     base = foodItem.shelfLifeFreezerDays ?? null;
-    if (base == null) { base = foodItem.shelfLifeCounterDays ?? null; freezerFallback = base != null; }
+    if (base == null && input.allowFreezerFallback !== false) {
+      base = foodItem.shelfLifeCounterDays ?? null;
+      freezerFallback = base != null;
+    }
   }
 
   // Unknown base — no fabricated date. daysRemaining is "unknown", not a number.

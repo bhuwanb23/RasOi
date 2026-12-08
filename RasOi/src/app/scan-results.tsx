@@ -152,7 +152,7 @@ export default function ScanResultsScreen() {
     haptics.light();   // E.3 — confirms the batch was processed
     // Phase C — real batch write: one inventoryStore.addItem per confirmed row (C.1 engine, addedVia: 'scan').
     let added = 0;
-    for (const item of items) {
+    for (const item of high) {
       const matched = FOOD_ITEMS.find((f) => f.name.toLowerCase() === item.name.toLowerCase());
       const id = useInventoryStore.getState().addItem({
         foodItemIdOrSlug: matched?.slug ?? null,
@@ -165,7 +165,7 @@ export default function ScanResultsScreen() {
       if (id !== null) added += 1;
     }
     setSnackVisible(true);
-    setSnackMessage(`Added ${added} of ${items.length} item${items.length === 1 ? '' : 's'} to your pantry`);
+    setSnackMessage(`Added ${added} confirmed item${added === 1 ? '' : 's'} to your pantry`);
   };
 
   if (items.length === 0) {
@@ -218,8 +218,8 @@ export default function ScanResultsScreen() {
           + Add another item
         </Button>
 
-        <Button mode="contained" style={{ backgroundColor: '#2E7D32' }} disabled={items.length === 0} onPress={onAddAll}>
-          Add {items.length} item{items.length === 1 ? '' : 's'} to inventory
+        <Button mode="contained" style={{ backgroundColor: '#2E7D32' }} disabled={high.length === 0} onPress={onAddAll}>
+          Add {high.length} confirmed item{high.length === 1 ? '' : 's'} to inventory
         </Button>
         <Text variant="labelSmall" style={{ color: MUT, textAlign: 'center' }}>Items are estimates and can be edited anytime in Pantry</Text>
       </ScrollView>

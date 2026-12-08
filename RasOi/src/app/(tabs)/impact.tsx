@@ -83,7 +83,7 @@ export default function ImpactScreen() {
                   <Text variant="bodyMedium" style={{ color: '#1A1A1A' }}>✅ Used: {w.used}   🧊 Frozen: {w.frozen}   📦 Still have: {w.stillHave}</Text>
                   <Text variant="bodyMedium" style={{ color: '#616161' }}>🗑️ Tossed: {w.tossed}</Text>
                 </View>
-                <Button mode="text" textColor="#2E7D32" compact onPress={() => router.push('/weekly-summary')} accessibilityLabel={`Week of ${w.weekStart} details`}>→</Button>
+                <Button mode="text" textColor="#2E7D32" compact onPress={() => router.push({ pathname: '/weekly-summary', params: { weekStart: w.weekStart } })} accessibilityLabel={`Week of ${w.weekStart} details`}>→</Button>
               </View>
             </View>
           ))}

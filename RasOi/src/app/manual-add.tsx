@@ -51,8 +51,13 @@ export default function ManualAddScreen() {
   const router = useRouter();
   const defaultStorageSetting = useAppStore((st) => st.defaultStorage);
   const searchRef = useRef<any>(null);
-  const inventoryItems = useInventoryStore((st) => st.items); // already newest-first by added_date
-  const recentlyAdded = [...new Set(inventoryItems.map((i) => i.food_item_slug).filter((x): x is string => !!x))].slice(0, 8);
+  const inventoryItems = useInventoryStore((st) => st.items);
+  const recentlyAdded = [...inventoryItems]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((i) => i.food_item_slug)
+    .filter((x): x is string => !!x)
+    .filter((slug, index, all) => all.indexOf(slug) === index)
+    .slice(0, 8);
   const [query, setQuery] = useState('');
   const [sheetItem, setSheetItem] = useState<QuickAddSheetItem | null>(null);
   const [snack, setSnack] = useState<string | null>(null);

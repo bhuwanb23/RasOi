@@ -9,7 +9,14 @@ export const daysBetween = (fromIso: string, toIso: string): number => {
   const b = new Date(toIso + 'T00:00:00.000Z').getTime();
   return Math.round((b - a) / DAY_MS);
 };
-export const todayISO = (): string => toISODate(new Date());
+/** Calendar dates follow the device's local timezone; date-only arithmetic remains UTC-based. */
+export const todayISO = (): string => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
 export const humanDaysLeft = (daysLeft: number): string =>
   daysLeft < 0 ? `past estimate by ${-daysLeft}d — when in doubt, discard`
   : daysLeft === 0 ? 'today (est.)'

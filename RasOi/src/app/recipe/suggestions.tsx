@@ -7,10 +7,10 @@
  * ≤3 per session, ≤10 per day, 24 h SQLite cache; failures show an inline error + the curated list;
  * never a false success claim, never auto-called, never in the demo path.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { FlatList, View } from 'react-native';
 import { Text, Appbar, Button, Card } from 'react-native-paper';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { safeGoBack } from '../../lib/utils/navigation';
 import { palette, spacing } from '../../theme';
 import { RecipeSuggestionCard } from '../../components/recipe/RecipeSuggestionCard';
@@ -27,7 +27,10 @@ const MUT = '#6B6B60';
 export default function SuggestionsScreen() {
   const router = useRouter();
   const suggestedRecipes = useRecipeStore((st) => st.suggestedRecipes);
-  useEffect(() => { useRecipeStore.getState().calculateSuggestions(); }, []);
+  useFocusEffect(useCallback(() => {
+    useInventoryStore.getState().loadFromDB();
+    useRecipeStore.getState().calculateSuggestions();
+  }, []));
   const topScore = suggestedRecipes[0]?.score ?? 0;
 
   // D.6 — optional Gemini extra. Never automatic; only an explicit tap reaches the network.
@@ -51,7 +54,9 @@ export default function SuggestionsScreen() {
   // E.6 — stable per-card onPress, rebuilt only when the suggestion list identity changes.
   const recipePressHandlers = useMemo(() => {
     const map: Record<string, () => void> = {};
-    for (const r of suggestedRecipes) map[r.slug] = () => router.push(`/recipe/${r.slug}`);
+    for (const r of suggestedRecipes) {
+      map[r.slug] = () => router.push({ pathname: `/recipe/${r.slug}`, params: { suggested: '1' } });
+    }
     return map;
   }, [suggestedRecipes, router]);
 
@@ -72,13 +77,19 @@ export default function SuggestionsScreen() {
 
   if (suggestedRecipes.length === 0) {
     return (
-      <EmptyState
-        icon="🍳"
-        title="No matching recipes yet"
-        body="Add some items to your pantry and we'll suggest what to cook."
-        actionLabel="Add Items →"
-        onAction={() => router.push('/manual-add')}
-      />
+      <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
+        <Appbar.Header elevated={false} style={{ backgroundColor: '#FAFAF5' }}>
+          <Appbar.BackAction onPress={() => safeGoBack(router)} />
+          <Appbar.Content title="Cook Tonight" titleStyle={{ color: palette.onSurface }} />
+        </Appbar.Header>
+        <EmptyState
+          icon="🍳"
+          title="No matching recipes yet"
+          body="Add some items to your pantry and we'll suggest what to cook."
+          actionLabel="Add Items →"
+          onAction={() => router.push('/manual-add')}
+        />
+      </View>
     );
   }
 

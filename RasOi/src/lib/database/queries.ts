@@ -15,6 +15,7 @@ export interface InventoryRow {
   id: number; food_item_id: number | null; food_item_slug: string | null;
   name: string; quantity_g: number; storage_method: StorageClass;
   added_date: string; estimated_expiry: string | null; status: string;
+  created_at: string;
   user_reduce_days: number;   // C.1: user caution subtraction (0 = none)
   tip_applied: number;        // 0/1: user ticked "Applied tip" at add time
   muted_until: string | null; // C.4: reminder snooze ("still have"); C.7 reads it to skip notifications
@@ -217,6 +218,7 @@ export function listInventory(db: SQLiteDatabase): InventoryRow[] {
   return db.getAllSync<InventoryRow>(
     `SELECT i.id, i.food_item_id, f.slug AS food_item_slug, i.name, i.quantity_g, i.storage_method,
             i.added_date, i.estimated_expiry, i.status, i.user_reduce_days, i.tip_applied, i.muted_until,
+            i.created_at,
             f.name_tamil AS name_tamil, f.price_per_unit_inr AS price_per_unit_inr, f.unit AS unit
        FROM inventory i LEFT JOIN food_items f ON f.id = i.food_item_id
       WHERE i.status = 'active'
@@ -272,27 +274,39 @@ export function logOutcome(
   inventoryId: number,
   outcome: OutcomeKind,
   associatedRecipeId?: number | null,
+  manageTransaction = true,
 ): LogOutcomeResult {
   const nowIso = new Date().toISOString();
   // E.1 — the outcome insert and the inventory status/snooze update are ONE transaction:
   // either both land or neither does (partial writes are impossible; UI resyncs on failure).
-  db.execSync('BEGIN');
+  if (manageTransaction) db.execSync('BEGIN');
   try {
 
     // Step 1 — idempotency: used/tossed/expired are terminal. 'frozen' keeps the item
     // active (storage flip only), so used-after-freeze is naturally allowed (the
     // "frozen → used relog" case dissolves into normal operation).
-    const current = db.getFirstSync<{ status: string; added_date: string; storage_method: StorageClass }>(
-      'SELECT status, added_date, storage_method FROM inventory WHERE id = ?',
+    const current = db.getFirstSync<{
+      status: string;
+      added_date: string;
+      storage_method: StorageClass;
+      food_item_id: number | null;
+      tip_applied: number;
+      user_reduce_days: number;
+    }>(
+      'SELECT status, added_date, storage_method, food_item_id, tip_applied, user_reduce_days FROM inventory WHERE id = ?',
       [inventoryId]
     );
-    if (!current) { db.execSync('ROLLBACK'); return { outcomeId: null, undoToken: null, alreadyLogged: false }; }
+    if (!current) {
+      if (manageTransaction) db.execSync('ROLLBACK');
+      return { outcomeId: null, undoToken: null, alreadyLogged: false };
+    }
     if (TERMINAL_STATUS.has(current.status)) {
       const existing = db.getFirstSync<{ id: number }>(
         'SELECT id FROM outcomes WHERE inventory_id = ? ORDER BY id DESC LIMIT 1',
         [inventoryId]
       );
-      db.execSync('ROLLBACK'); return { outcomeId: existing?.id ?? null, undoToken: null, alreadyLogged: true };
+      if (manageTransaction) db.execSync('ROLLBACK');
+      return { outcomeId: existing?.id ?? null, undoToken: null, alreadyLogged: true };
     }
 
     // Step 2 — food item for price/CO₂e (may be null for free-text items)
@@ -319,19 +333,28 @@ export function logOutcome(
     } else if (outcome === 'frozen') {
       // Stay active, move storage, recompute expiry from the FREEZER lifetime only.
       // No counter fallback here — null freezer lifetime → null expiry (unknown, not guessed).
-      const seedItem = item?.food_item_slug ? FOOD_BY_SLUG.get(item.food_item_slug) : undefined;
-      const freezerDays = seedItem?.shelfLifeFreezerDays ?? null;
-      const newExpiry = freezerDays != null ? addDays(current.added_date, Math.round(freezerDays)) : null;
+      const basis = current.food_item_id != null ? shelfLifeBasis(db, current.food_item_id) : null;
+      const shelfLife = calculateShelfLife({
+        foodItem: basis ?? {},
+        storageMethod: 'freezer',
+        addedDate: current.added_date,
+        userReduceDays: current.user_reduce_days,
+        tipApplied: current.tip_applied === 1,
+        allowFreezerFallback: false,
+      });
+      const newExpiry = shelfLife.baseShelfLifeDays == null ? null : shelfLife.estimatedExpiryDate;
       db.runSync("UPDATE inventory SET storage_method = 'freezer', estimated_expiry = ?, updated_at = ? WHERE id = ?", [newExpiry, nowIso, inventoryId]);
     } else if (outcome === 'still_have') {
       db.runSync('UPDATE inventory SET muted_until = ?, updated_at = ? WHERE id = ?', [addDays(todayISO(), 2), nowIso, inventoryId]);
     }
     // partial_used: status stays active, nothing else changes (unknown portion).
 
-    db.execSync('COMMIT');
+    if (manageTransaction) db.execSync('COMMIT');
     return { outcomeId, undoToken: `undo-${outcomeId}-${Date.now()}`, alreadyLogged: false };
   } catch (err) {
-    try { db.execSync('ROLLBACK'); } catch { /* nothing to roll back */ }
+    if (manageTransaction) {
+      try { db.execSync('ROLLBACK'); } catch { /* nothing to roll back */ }
+    }
     throw err;
   }
 }
@@ -353,21 +376,40 @@ export function undoOutcome(db: SQLiteDatabase, outcomeId: number): boolean {
   );
   if (!o) return false;
   const nowIso = new Date().toISOString();
-  db.runSync('DELETE FROM outcomes WHERE id = ?', [outcomeId]);
+  db.execSync('BEGIN');
+  try {
+    db.runSync('DELETE FROM outcomes WHERE id = ?', [outcomeId]);
 
-  if (o.outcome === 'used' || o.outcome === 'tossed') {
-    db.runSync("UPDATE inventory SET status = 'active', updated_at = ? WHERE id = ?", [nowIso, o.inventory_id]);
-  } else if (o.outcome === 'frozen') {
-    const row = db.getFirstSync<{ added_date: string; food_item_slug: string | null }>(
-      `SELECT i.added_date, f.slug AS food_item_slug FROM inventory i LEFT JOIN food_items f ON f.id = i.food_item_id WHERE i.id = ?`,
-      [o.inventory_id]
-    );
-    const seedItem = row?.food_item_slug ? FOOD_BY_SLUG.get(row.food_item_slug) : undefined;
-    const freezerDays = seedItem?.shelfLifeFreezerDays ?? null;
-    const newExpiry = freezerDays != null && row ? addDays(row.added_date, Math.round(freezerDays)) : null;
-    db.runSync("UPDATE inventory SET status = 'active', estimated_expiry = ?, updated_at = ? WHERE id = ?", [newExpiry, nowIso, o.inventory_id]);
-  } else if (o.outcome === 'still_have') {
-    db.runSync('UPDATE inventory SET muted_until = NULL, updated_at = ? WHERE id = ?', [nowIso, o.inventory_id]);
+    if (o.outcome === 'used' || o.outcome === 'tossed') {
+      db.runSync("UPDATE inventory SET status = 'active', updated_at = ? WHERE id = ?", [nowIso, o.inventory_id]);
+    } else if (o.outcome === 'frozen') {
+      const row = db.getFirstSync<{
+        added_date: string;
+        food_item_id: number | null;
+        tip_applied: number;
+        user_reduce_days: number;
+      }>(
+        'SELECT added_date, food_item_id, tip_applied, user_reduce_days FROM inventory WHERE id = ?',
+        [o.inventory_id]
+      );
+      const basis = row?.food_item_id != null ? shelfLifeBasis(db, row.food_item_id) : null;
+      const shelfLife = calculateShelfLife({
+        foodItem: basis ?? {},
+        storageMethod: 'freezer',
+        addedDate: row?.added_date ?? todayISO(),
+        userReduceDays: row?.user_reduce_days ?? 0,
+        tipApplied: row?.tip_applied === 1,
+        allowFreezerFallback: false,
+      });
+      const newExpiry = shelfLife.baseShelfLifeDays == null ? null : shelfLife.estimatedExpiryDate;
+      db.runSync("UPDATE inventory SET status = 'active', estimated_expiry = ?, updated_at = ? WHERE id = ?", [newExpiry, nowIso, o.inventory_id]);
+    } else if (o.outcome === 'still_have') {
+      db.runSync('UPDATE inventory SET muted_until = NULL, updated_at = ? WHERE id = ?', [nowIso, o.inventory_id]);
+    }
+    db.execSync('COMMIT');
+  } catch (err) {
+    try { db.execSync('ROLLBACK'); } catch { /* nothing to roll back */ }
+    throw err;
   }
   return true;
 }
@@ -507,29 +549,36 @@ export function markRecipeCooked(db: SQLiteDatabase, input: MarkRecipeCookedInpu
   const recipeId = input.recipeId ?? (input.recipeSlug ? getRecipeIdBySlug(db, input.recipeSlug) : null);
   if (recipeId == null) throw new Error(`[recipes] markRecipeCooked: no recipe row for slug '${input.recipeSlug}'`);
   const nowIso = new Date().toISOString();
-  const res = db.runSync(
-    `INSERT INTO recipe_history (recipe_id, date_cooked, ingredients_used, was_app_suggested, created_at)
-     VALUES (?,?,?,?,?)`,
-    [recipeId, todayISO(), JSON.stringify(input.ingredientsUsed), input.wasSuggested ? 1 : 0, nowIso]
-  );
-  const historyId = Number(res.lastInsertRowId);
-
-  let outcomesLogged = 0;
-  for (const ing of input.ingredientsUsed) {
-    const fid = ing?.foodItemId;
-    if (typeof fid !== 'number' || !Number.isFinite(fid)) continue; // pantry/free-text — no inventory link
-    const match = db.getFirstSync<{ id: number }>(
-      `SELECT id FROM inventory
-        WHERE food_item_id = ? AND status = 'active'
-        ORDER BY estimated_expiry IS NULL, estimated_expiry ASC, id ASC
-        LIMIT 1`,
-      [fid]
+  db.execSync('BEGIN');
+  try {
+    const res = db.runSync(
+      `INSERT INTO recipe_history (recipe_id, date_cooked, ingredients_used, was_app_suggested, created_at)
+       VALUES (?,?,?,?,?)`,
+      [recipeId, todayISO(), JSON.stringify(input.ingredientsUsed), input.wasSuggested ? 1 : 0, nowIso]
     );
-    if (!match) continue; // nothing in pantry — history row still records the cook
-    const r = logOutcome(db, match.id, 'used', recipeId);
-    if (!r.alreadyLogged && r.outcomeId != null) outcomesLogged += 1;
+    const historyId = Number(res.lastInsertRowId);
+
+    let outcomesLogged = 0;
+    for (const ing of input.ingredientsUsed) {
+      const fid = ing?.foodItemId;
+      if (typeof fid !== 'number' || !Number.isFinite(fid)) continue; // pantry/free-text — no inventory link
+      const match = db.getFirstSync<{ id: number }>(
+        `SELECT id FROM inventory
+          WHERE food_item_id = ? AND status = 'active'
+          ORDER BY estimated_expiry IS NULL, estimated_expiry ASC, id ASC
+          LIMIT 1`,
+        [fid]
+      );
+      if (!match) continue; // nothing in pantry — history row still records the cook
+      const r = logOutcome(db, match.id, 'used', recipeId, false);
+      if (!r.alreadyLogged && r.outcomeId != null) outcomesLogged += 1;
+    }
+    db.execSync('COMMIT');
+    return { historyId, outcomesLogged };
+  } catch (err) {
+    try { db.execSync('ROLLBACK'); } catch { /* nothing to roll back */ }
+    throw err;
   }
-  return { historyId, outcomesLogged };
 }
 
 

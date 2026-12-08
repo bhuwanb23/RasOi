@@ -3,10 +3,10 @@
  * LIVE: Use-Soon queue, cookTonightRecipe (C.2), thisWeek (C.3/C.8).
  * Every number is an exact count or a labelled estimate — never "saved".
  */
-import { useEffect } from 'react';
+import { useCallback } from 'react';
 import { ScrollView, View, Pressable, useWindowDimensions } from 'react-native';
 import { Text, IconButton, Button } from 'react-native-paper';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useRecipeStore } from '../../stores/recipeStore';
 import { useImpactStore } from '../../stores/impactStore';
 import { useInventoryStore } from '../../stores/inventoryStore';
@@ -52,11 +52,11 @@ export default function HomeScreen() {
   const items = useInventoryStore((st) => st.items);
   const isLoading = useInventoryStore((st) => st.isLoading);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     useInventoryStore.getState().loadFromDB();
     useRecipeStore.getState().calculateSuggestions();
     useImpactStore.getState().loadAllStats();
-  }, []);
+  }, []));
 
   const due = items.filter((i) => i.daysRemaining !== null && i.daysRemaining <= 6);
   const useSoon = due.slice(0, 5);
@@ -128,7 +128,7 @@ export default function HomeScreen() {
                   </View>
                 ) : null}
                 <Text style={{ color: '#BFD4C3', fontSize: 12, marginTop: spacing.xs }}>{cookTonight.cookTimeMinutes} min · {cookTonight.atRiskIngredientsUsed.length} at-risk item{cookTonight.atRiskIngredientsUsed.length === 1 ? '' : 's'}</Text>
-                <Button mode="contained" onPress={() => router.push(`/recipe/${cookTonight.slug}`)}
+                <Button mode="contained" onPress={() => router.push({ pathname: `/recipe/${cookTonight.slug}`, params: { suggested: '1' } })}
                   style={{ backgroundColor: palette.turmeric, marginTop: spacing.sm, borderRadius: 12 }}
                   contentStyle={{ height: 52 }} labelStyle={{ color: palette.ink, fontWeight: '700', fontSize: 15 }}>COOK THIS →</Button>
                 <Button mode="text" textColor="#D6E5D9" compact onPress={() => router.push('/recipe/suggestions')}>See all recipes →</Button>

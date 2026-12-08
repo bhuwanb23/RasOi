@@ -56,6 +56,8 @@ const t3 = calculateShelfLife({ foodItem: { shelfLifeFridgeDays: 30, storageTipM
 assert(t3.estimatedExpiryDate === addDays(today, 39) && t3.method.includes('×1.3'), 'tip applies only when ticked, disclosed in method');
 const t4 = calculateShelfLife({ foodItem: {}, storageMethod: 'fridge', addedDate: today });
 assert(t4.baseShelfLifeDays === null && t4.estimatedExpiryDate === '', 'unknown lifetime → NO fabricated date');
+const t5 = calculateShelfLife({ foodItem: { shelfLifeCounterDays: 10 }, storageMethod: 'freezer', addedDate: today, allowFreezerFallback: false });
+assert(t5.baseShelfLifeDays === null && t5.estimatedExpiryDate === '', 'freeze outcome policy keeps unknown freezer lifetime unknown');
 assert(getUrgency(0) === 'critical' && getUrgency(3) === 'warning' && getUrgency(9) === 'safe' && getUrgency(null) === 'frozen', 'urgency bands');
 
 console.log('\n[C.2] Recipe scoring (deterministic, explainable)');

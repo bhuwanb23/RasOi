@@ -14,6 +14,15 @@ export async function seedIfNeeded(db: SQLiteDatabase): Promise<void> {
   const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key = 'seed_version'");
   if (row?.value === SEED_VERSION) return;
 
+  const inventoryCount = await db.getFirstAsync<{ count: number }>('SELECT COUNT(*) AS count FROM inventory');
+  const historyCount = await db.getFirstAsync<{ count: number }>('SELECT COUNT(*) AS count FROM recipe_history');
+  if ((inventoryCount?.count ?? 0) > 0 || (historyCount?.count ?? 0) > 0) {
+    throw new Error(
+      `[seed] Refusing to replace catalog seed ${row?.value ?? 'unknown'} with user data present. ` +
+      'Migrate food-item and recipe references before changing SEED_VERSION.',
+    );
+  }
+
   const now = todayISO();
   await db.execAsync('BEGIN');
   try {

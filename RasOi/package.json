@@ -61,7 +61,8 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "verify:phase-c": "ts-node --project scripts/tsconfig.verify.json scripts/verify-phase-c.ts",
-    "verify:phase-d": "ts-node --project scripts/tsconfig.verify.json scripts/spike-d-check.ts"
+    "verify:phase-d": "ts-node --project scripts/tsconfig.verify.json scripts/spike-d-check.ts",
+    "verify:migrations": "ts-node --project scripts/tsconfig.verify.json scripts/verify-migrations.ts"
   },
   "private": true
 }

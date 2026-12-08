@@ -9,7 +9,7 @@
 import { useEffect } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Text, Appbar, Button } from 'react-native-paper';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { safeGoBack } from '../lib/utils/navigation';
 import { palette, spacing } from '../theme';
 import { EmptyState } from '../components/common/EmptyState';
@@ -25,12 +25,14 @@ const ROW_COLOR = { used: '#2E7D32', frozen: '#1D6FA5', still: '#B26A00', tossed
 
 export default function WeeklySummaryScreen() {
   const router = useRouter();
+  const { weekStart: requestedWeekStart } = useLocalSearchParams<{ weekStart?: string }>();
   const weeks = useImpactStore((st) => st.weeks);
   const streak = useImpactStore((st) => st.streakResult);
   useEffect(() => { useImpactStore.getState().loadAllStats(); }, []);
 
   const currentWeekStart = isoWeekStart(todayISO());
-  const week = weeks.find((w) => w.weekStart === currentWeekStart);
+  const selectedWeekStart = requestedWeekStart ?? currentWeekStart;
+  const week = weeks.find((w) => w.weekStart === selectedWeekStart);
   const w = week ?? null;
 
   return (
@@ -41,7 +43,7 @@ export default function WeeklySummaryScreen() {
       </Appbar.Header>
 
       <ScrollView contentContainerStyle={{ padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl }}>
-        <Text variant="titleMedium" style={{ color: '#1A1A1A' }}>{w ? `Week of ${fmtDay(w.weekStart)} – ${fmtDay(w.weekEnd)}` : `Week of ${fmtDay(currentWeekStart)} – ${fmtDay(addDays(currentWeekStart, 6))}`}</Text>
+        <Text variant="titleMedium" style={{ color: '#1A1A1A' }}>{w ? `Week of ${fmtDay(w.weekStart)} – ${fmtDay(w.weekEnd)}` : `Week of ${fmtDay(selectedWeekStart)} – ${fmtDay(addDays(selectedWeekStart, 6))}`}</Text>
 
         {!w || w.itemsTracked === 0 ? (
           <EmptyState icon="🗓️" title="Nothing logged yet" body="This week is a blank page. Add items as you shop and cook — even one is a start." actionLabel="Add Items →" onAction={() => router.push('/manual-add')} />

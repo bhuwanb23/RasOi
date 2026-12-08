@@ -26,7 +26,7 @@ const URGENCY_STYLE = {
 };
 
 export default function RecipeDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, suggested } = useLocalSearchParams<{ id: string; suggested?: string }>();
   const router = useRouter();
   const [snack, setSnack] = useState<string | null>(null);
 
@@ -68,7 +68,7 @@ export default function RecipeDetailScreen() {
       useRecipeStore.getState().markRecipeCooked({
         recipeSlug: recipe.slug,
         ingredientsUsed: matches.map((m) => ({ foodItemId: m.foodItemId, name: m.name })),
-        wasSuggested: false,
+        wasSuggested: suggested === '1',
       });
       const n = matches.length;
       setSnack(n > 0 ? `Great! 🎉 Cooked — logged ${n} pantry item${n === 1 ? '' : 's'} as used.` : 'Great! 🎉 Cooked — history saved. Nothing in your pantry matched, so no items changed.');

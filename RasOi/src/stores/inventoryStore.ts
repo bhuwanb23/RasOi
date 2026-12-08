@@ -85,7 +85,10 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
   addItem: (entry) => {
     if (!dbRef) return null;
     const id = addInventoryItem(dbRef, { addedVia: 'manual', ...entry });
-    if (id != null) set({ lastAddedId: id });
+    if (id != null) {
+      set({ lastAddedId: id });
+      get().loadFromDB();
+    }
     refreshAfterInventoryWrite();   // inventory changed → recipe rankings are stale
     return id;
   },
@@ -115,6 +118,7 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
       if (!result.alreadyLogged) {
         get().loadFromDB();
         useImpactStore.getState().loadAllStats();                     // recalc this/allTime/weeks + rolling 7-day activity
+        useRecipeStore.getState().calculateSuggestions();              // outcome changes pantry matches and urgency scores
         refreshNotificationSchedules().catch((err) => console.warn('[inventory] notification reschedule failed', err));
       }
       return result;
@@ -132,6 +136,7 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
     if (ok) {
       get().loadFromDB();
       useImpactStore.getState().loadAllStats();
+      useRecipeStore.getState().calculateSuggestions();
       refreshNotificationSchedules().catch((err) => console.warn('[inventory] notification reschedule failed', err));
     }
     return ok;

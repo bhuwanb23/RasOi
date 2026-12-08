@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, SectionList, View, Animated, Easing } from 'react-native';
 import { Text, Appbar, SegmentedButtons, Searchbar, Snackbar, Button, Portal, Modal, IconButton } from 'react-native-paper';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { palette, spacing, radius } from '../../theme';
 import { InventoryItem } from '../../components/inventory/InventoryItem';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -127,6 +127,9 @@ export default function InventoryScreen() {
   const exitPending = useRef<{ item: InventoryItemWithDays; kind: OutcomeKind; source: 'row' | 'sheet' } | null>(null);
   const today = todayISO();
   useEffect(() => () => useInventoryStore.getState().clearLastAdded(), []);
+  useFocusEffect(useCallback(() => {
+    useInventoryStore.getState().loadFromDB();
+  }, []));
 
   const q = query.trim().toLowerCase();
   const tamilQ = query.trim();

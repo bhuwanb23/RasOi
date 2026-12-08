@@ -1,7 +1,7 @@
 /**
  * B.9 — "What happened to <item>?" bottom sheet. 2×2 grid, zero guilt copy.
  * Tossed is ALWAYS neutral grey — never red, no sad face, no follow-up question.
- * "Still have" snoozes the reminder +2 days (not an outcome; item stays active).
+ * "Still have" snoozes the reminder +2 days and is persisted as a zero-impact outcome.
  * "No worries either way." is load-bearing copy — do not soften or cute it up.
  * Persistence IS live since Phase C: the B.5 screen calls inventoryStore.logOutcome /
  * undoOutcome (idempotent, execution-verified). This component stays presentation-only.
