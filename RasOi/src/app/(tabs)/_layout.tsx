@@ -22,7 +22,13 @@ export default function TabsLayout() {
     };
 
   return (
-    <Tabs screenOptions={{ tabBarActiveTintColor: palette.primary, headerShown: false, tabBarStyle: { backgroundColor: palette.surface } }}>
+    <Tabs screenOptions={{
+      tabBarActiveTintColor: palette.forest,
+      tabBarInactiveTintColor: palette.muted,
+      headerShown: false,
+      tabBarStyle: { backgroundColor: palette.chalk, borderTopColor: palette.rule, borderTopWidth: 1, height: 64 },
+      tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+    }}>
       <Tabs.Screen name="index" options={{ title: 'Tonight', tabBarIcon: icon('silverware-fork-knife') }} />
       <Tabs.Screen name="scan" options={{ title: 'Add', tabBarIcon: icon('camera-outline') }} />
       <Tabs.Screen name="inventory" options={{ title: 'Pantry', tabBarBadge: useSoon > 0 ? useSoon : undefined, tabBarIcon: icon('fridge-outline') }} />
