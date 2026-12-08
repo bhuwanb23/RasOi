@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Text, Appbar, Chip, Button, Snackbar } from 'react-native-paper';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { safeGoBack } from '../../lib/utils/navigation';
 import { RECIPES } from '../../lib/data/recipes';
 import { palette, spacing, radius } from '../../theme';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -80,7 +81,7 @@ export default function RecipeDetailScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
       <Appbar.Header elevated={false} style={{ backgroundColor: '#FAFAF5' }}>
-        <Appbar.BackAction onPress={() => router.back()} />
+        <Appbar.BackAction onPress={() => safeGoBack(router)} />
         <Appbar.Content title={recipe.name} titleStyle={{ color: palette.onSurface }} />
       </Appbar.Header>
 

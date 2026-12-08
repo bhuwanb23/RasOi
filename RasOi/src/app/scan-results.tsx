@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { ScrollView, View, Image } from 'react-native';
 import { Text, Button, Appbar, Portal, Modal, SegmentedButtons, IconButton, Snackbar, Menu } from 'react-native-paper';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { safeGoBack } from '../lib/utils/navigation';
 import { ScanResultItem } from '../components/scan/ScanResultItem';
 import { EmptyState } from '../components/common/EmptyState';
 import { palette, spacing, radius } from '../theme';
@@ -182,7 +183,7 @@ export default function ScanResultsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
       <Appbar.Header elevated={false} style={{ backgroundColor: '#FAFAF5' }}>
-        <Appbar.BackAction onPress={() => router.back()} />
+        <Appbar.BackAction onPress={() => safeGoBack(router)} />
         <Appbar.Content title="Review Items" titleStyle={{ color: palette.onSurface }} />
       </Appbar.Header>
 

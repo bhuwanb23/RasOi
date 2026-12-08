@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } 
 import { FlatList, View } from 'react-native';
 import { Text, Appbar, Button, Card } from 'react-native-paper';
 import { useRouter } from 'expo-router';
+import { safeGoBack } from '../../lib/utils/navigation';
 import { palette, spacing } from '../../theme';
 import { RecipeSuggestionCard } from '../../components/recipe/RecipeSuggestionCard';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -84,7 +85,7 @@ export default function SuggestionsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
       <Appbar.Header elevated={false} style={{ backgroundColor: '#FAFAF5' }}>
-        <Appbar.BackAction onPress={() => router.back()} />
+        <Appbar.BackAction onPress={() => safeGoBack(router)} />
         <Appbar.Content title="Cook Tonight" titleStyle={{ color: palette.onSurface }} />
       </Appbar.Header>
 

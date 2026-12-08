@@ -21,6 +21,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { haptics } from '../../lib/utils/haptics';
 import { Text, FAB, IconButton, Button } from 'react-native-paper';
 import { useRouter, useIsFocused } from 'expo-router';
+import { safeGoBack } from '../../lib/utils/navigation';
 import { Camera, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
 import { spacing } from '../../theme';
 import { ErrorState } from '../common/ErrorState';
@@ -189,7 +190,7 @@ export default function CameraVariant() {
 
       {/* Header overlay: back + flash */}
       <View style={{ position: 'absolute', top: 48, left: 8, right: 8, flexDirection: 'row', justifyContent: 'space-between' }}>
-        <IconButton icon="arrow-left" iconColor="#fff" onPress={() => router.back()} accessibilityLabel="Back" />
+        <IconButton icon="arrow-left" iconColor="#fff" onPress={() => safeGoBack(router)} accessibilityLabel="Back" />
         <IconButton icon={torchOn ? 'lightbulb-on' : 'lightbulb-outline'} iconColor="#fff" onPress={() => setTorchOn((v) => !v)} accessibilityLabel="Toggle flash" />
       </View>
 

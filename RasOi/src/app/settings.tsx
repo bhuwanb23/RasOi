@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, View, Pressable, Platform } from 'react-native';
 import { Text, Appbar, List, Switch, Divider, Portal, Modal, SegmentedButtons } from 'react-native-paper';
 import { useRouter } from 'expo-router';
+import { safeGoBack } from '../lib/utils/navigation';
 import { useAppStore } from '../stores/appStore';
 import { refreshNotificationSchedules } from '../lib/engines/notificationScheduler';
 import * as Notifications from 'expo-notifications';
@@ -58,7 +59,7 @@ export default function SettingsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
       <Appbar.Header elevated={false} style={{ backgroundColor: '#FAFAF5' }}>
-        <Appbar.BackAction onPress={() => router.back()} />
+        <Appbar.BackAction onPress={() => safeGoBack(router)} />
         <Appbar.Content title="Settings" titleStyle={{ color: palette.onSurface }} />
       </Appbar.Header>
 

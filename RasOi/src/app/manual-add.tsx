@@ -10,6 +10,7 @@ import { useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Text, Appbar, Searchbar, List, Card, Chip, Snackbar } from 'react-native-paper';
 import { useRouter } from 'expo-router';
+import { safeGoBack } from '../lib/utils/navigation';
 import { spacing } from '../theme';
 import { FOOD_ITEMS } from '../lib/data/foodItems';
 import { foodIcon } from '../lib/utils/foodIcons';
@@ -143,7 +144,7 @@ export default function ManualAddScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: '#FAFAF5' }}>
       <Appbar.Header elevated={false} style={{ backgroundColor: '#FAFAF5' }}>
-        <Appbar.BackAction onPress={() => router.back()} />
+        <Appbar.BackAction onPress={() => safeGoBack(router)} />
         <Appbar.Content title="Add Items" titleStyle={{ color: '#1A1A1A' }} />
       </Appbar.Header>
 
