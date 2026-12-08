@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Stack, useRouter } from 'expo-router';
-import * as Notifications from 'expo-notifications';
+import { Stack } from 'expo-router';
+import { Platform } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -10,6 +10,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type { ErrorBoundaryProps } from 'expo-router';
 import { rasOiTheme } from '../theme';
 import { ErrorFallback } from '../components/common/ErrorFallback';
+import { NotificationTapRouter } from '../components/common/NotificationTapRouter';
 import { migrateAndSeed } from '../lib/database/migrations';
 import { registerInventoryDb, useInventoryStore } from '../stores/inventoryStore';
 import { registerRecipeDb, registerInventoryRefresh, useRecipeStore } from '../stores/recipeStore';
@@ -51,7 +52,6 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
 
 export default function RootLayout() {
   const [dbReady, setDbReady] = useState(false);
-  const router = useRouter();
   useEffect(() => {
     if (dbReady) SplashScreen.hideAsync().catch(() => { /* already hidden */ });
   }, [dbReady]);
@@ -60,17 +60,10 @@ export default function RootLayout() {
     return () => clearTimeout(failSafe);
   }, []);
   // C.7 spec: a notification tap opens Inventory (B.5), never a specific item.
-  // Fires on cold start AND when the app is foregrounded by the tap (hook-driven).
-  const lastResponse = Notifications.useLastNotificationResponse();
-  useEffect(() => {
-    const screen = lastResponse?.notification?.request?.content?.data?.screen;
-    if (screen === 'inventory') {
-      try { router.push('/(tabs)/inventory'); } catch (err) { console.warn('[notifications] tap routing failed', err); }
-    }
-  }, [lastResponse, router]);
-
+  // Native-only — expo-notifications has no getLastNotificationResponse on web.
   return (
     <SafeAreaProvider>
+      {Platform.OS !== 'web' ? <NotificationTapRouter /> : null}
       <GestureHandlerRootView style={{ flex: 1 }}>
       <SQLiteProvider databaseName="rasoi.db" onInit={async (db) => { await initAndRegister(db); setDbReady(true); }} onError={(e) => { throw e; }}>
         <PaperProvider theme={rasOiTheme}>

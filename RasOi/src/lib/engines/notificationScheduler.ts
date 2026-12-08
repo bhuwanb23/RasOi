@@ -21,6 +21,7 @@
  *    battery optimizations make it unreliable (spec's own note); the foreground path
  *    (app open / inventory change / settings change) is the reliable one.
  */
+import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import * as BackgroundFetch from 'expo-background-fetch';
@@ -46,6 +47,7 @@ const atRiskWithin = (maxDays: number) =>
   dbRef ? unmutedItems(getExpiringSoon(dbRef, maxDays), todayISO()) : [];
 
 async function ensurePermission(): Promise<boolean> {
+  if (Platform.OS === 'web') return false; // web has no local notifications — silent by design
   try {
     const current = await Notifications.getPermissionsAsync();
     if (current.granted) return true;
@@ -73,6 +75,7 @@ TaskManager.defineTask(DAILY_TASK, async () => {
 });
 
 export async function registerNotificationTask(): Promise<boolean> {
+  if (Platform.OS === 'web') return false; // no background fetch / notifications on web
   try {
     const status = await BackgroundFetch.getStatusAsync();
     if (status === BackgroundFetch.BackgroundFetchStatus.Denied) return false;
@@ -90,6 +93,7 @@ export async function registerNotificationTask(): Promise<boolean> {
 
 /** Cancel-then-reschedule BOTH alert types atomically (spec: max 1 notification per day). */
 export async function refreshNotificationSchedules(): Promise<void> {
+  if (Platform.OS === 'web') return; // expo-notifications scheduling APIs are native-only
   try { await Notifications.cancelAllScheduledNotificationsAsync(); } catch (err) { console.warn('[notifications] cancel failed', err); }
   try {
     const { notificationsEnabled, sundayClearOut, dailyAlertTime } = useAppStore.getState();

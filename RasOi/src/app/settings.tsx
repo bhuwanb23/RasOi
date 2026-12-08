@@ -10,7 +10,7 @@
  *  - "Madurai, Tamil Nadu" location claim removed — the location decision is still open.
  */
 import { useEffect, useState } from 'react';
-import { ScrollView, View, Pressable } from 'react-native';
+import { ScrollView, View, Pressable, Platform } from 'react-native';
 import { Text, Appbar, List, Switch, Divider, Portal, Modal, SegmentedButtons } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../stores/appStore';
@@ -38,11 +38,14 @@ export default function SettingsScreen() {
   const [timePickerOpen, setTimePickerOpen] = useState(false);
   // E.5 row 12 — if the OS denied notification permission, say so and grey the switches out; never nag for a permission.
   const [notifDenied, setNotifDenied] = useState(false);
+  /* eslint-disable react-hooks/set-state-in-effect -- OS permission is external state; web has no notifications so the denied fallback is intentional. */
   useEffect(() => {
+    if (Platform.OS === 'web') { setNotifDenied(true); return; } // no local notifications on web
     Notifications.getPermissionsAsync()
       .then((perm) => setNotifDenied(perm.status !== 'granted'))
       .catch(() => setNotifDenied(true));
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const storageLabel = defaultStorage.charAt(0).toUpperCase() + defaultStorage.slice(1);
 

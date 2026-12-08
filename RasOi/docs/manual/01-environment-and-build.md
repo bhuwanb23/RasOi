@@ -34,9 +34,9 @@ Record the outputs in the defect log (`09-defect-log-template.md`) if anything i
 APK/AAB builds run on Expo's servers and need **your** account — this cannot be done for you:
 
 ```bash
-npx eas login            # your Expo account
-npx eas init             # once — creates/links the EAS project id
-npx eas build --platform android --profile production
+npx eas-cli@latest login            # your Expo account
+npx eas-cli@latest init             # once — creates/links the EAS project id
+npx eas-cli@latest build --platform android --profile production
 ```
 
 Profiles (`eas.json`): `development` (dev client APK) · `preview` (internal APK) · `production` (autoIncrement, APK). Expected artifacts: `dist/*.apk` link from the EAS dashboard.
