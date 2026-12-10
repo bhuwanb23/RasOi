@@ -46,3 +46,6 @@ example
 .env
 .env.local
 *.keystore
+# Build artifacts — distributed via EAS, never committed
+*.apk
+*.aab
