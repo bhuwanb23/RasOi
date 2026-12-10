@@ -309,7 +309,7 @@ def run():
     # Put the settled poster in frame 0, then preserve the full 60s film.
     poster_clip = WORK / "poster-frame.mp4"
     subprocess.run([
-        "ffmpeg", "-y", "-loop", "1", "-i", str(OUT / "brag.jpg"), "-t", "0.04",
+        "ffmpeg", "-y", "-loop", "1", "-i", str(OUT / "brag.jpg"), "-t", "0.5",
         "-r", str(FPS), "-c:v", "libx264", "-pix_fmt", "yuv420p", str(poster_clip)
     ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     concat_final = WORK / "concat-final.txt"
