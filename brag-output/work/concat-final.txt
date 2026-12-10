@@ -1,0 +1,2 @@
+file 'D:/projects/apps/rasoi/brag-output/work/poster-frame.mp4'
+file 'D:/projects/apps/rasoi/brag-output/work/silent-film.mp4'

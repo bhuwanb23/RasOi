@@ -1,0 +1,1 @@
+RasOi turns “what should I cook before this goes bad?” into one calm kitchen decision: add what you have, cook what expires first, and see an honest ledger of what you logged. Offline, private, and built for the food already in your kitchen.

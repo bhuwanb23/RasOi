@@ -1,0 +1,2 @@
+file 'D:/projects/apps/rasoi/brag-output/work/rasoi-hook.mp4'
+file 'D:/projects/apps/rasoi/brag-output/work/rasoi-product.mp4'
