@@ -152,7 +152,7 @@ Perceived-quality pass. **E.1:** splash holds until DB migrate/seed/store warm-u
 | **Total — Tier-1 build (no Mirage)** | **~22 MB** |
 | **Total — Tier-2 build (with Mirage)** | **~47 MB** |
 
-Real numbers required from the Day-4 EAS release build (`npx eas build --platform android --profile production`) — the estimates above deliberately over-promise nothing; actual APK/AAB sizes will be recorded there and in `decision-log.md`.
+**Actual EAS production APK (10 Dec 2026): 145.3 MB** — build `e4529ed6`, version 1.0.0 / versionCode 7, artifact https://expo.dev/artifacts/eas/8leA_lpW9cijqaPuDH8ZB-z6PAsxALii0KU49NpF1nU.apk (local copy `RasOi/rasoi-v1.0.0-production.apk`, SHA-256 `E3984BB3…E1CE1D`). This real number supersedes the estimates above; the size is dominated by multi-ABI native libraries.
 
 ## Phase E.8 — Food safety audit (6 Dec 2026)
 

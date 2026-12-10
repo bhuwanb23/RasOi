@@ -5,7 +5,7 @@ Everything on this page is either a precondition for the demo video, or part of 
 ## A. Build & install
 - [x] Machine gates green on commit `2b38ad8` (7 Dec 2026, Windows/Node v24.6.0): typecheck · verify:phase-c · verify:phase-d · `expo export --platform android` · `expo lint` (0 errors). Device gates below still UNRUN.
 - [ ] Release/preview APK installed on the demo phone; smoke (02) = 9/9
-- [ ] EAS artifact size recorded; README "~22 MB" estimate replaced with real number
+- [x] EAS artifact size recorded: **145.3 MB** (`e4529ed6`, 10 Dec 2026); README estimate replaced with the real number and artifact link
 - [ ] `expo export --platform android` exit 0 on the submitted commit
 
 ## B. Manual verification complete
