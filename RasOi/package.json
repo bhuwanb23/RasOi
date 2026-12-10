@@ -1,6 +1,22 @@
 {
   "name": "rasoi",
   "version": "1.0.0",
+  "description": "Offline-first kitchen companion for using food before it expires.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bhuwanb23/RasOi.git",
+    "directory": "RasOi"
+  },
+  "bugs": {
+    "url": "https://github.com/bhuwanb23/RasOi/issues"
+  },
+  "homepage": "https://github.com/bhuwanb23/RasOi#readme",
+  "engines": {
+    "node": ">=22.13.0",
+    "npm": ">=10"
+  },
+  "readme": "../README.md",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.1.0",
@@ -62,7 +78,8 @@
     "typecheck": "tsc --noEmit",
     "verify:phase-c": "ts-node --project scripts/tsconfig.verify.json scripts/verify-phase-c.ts",
     "verify:phase-d": "ts-node --project scripts/tsconfig.verify.json scripts/spike-d-check.ts",
-    "verify:migrations": "ts-node --project scripts/tsconfig.verify.json scripts/verify-migrations.ts"
+    "verify:migrations": "ts-node --project scripts/tsconfig.verify.json scripts/verify-migrations.ts",
+    "verify:docs": "node scripts/verify-docs.js"
   },
   "private": true
 }

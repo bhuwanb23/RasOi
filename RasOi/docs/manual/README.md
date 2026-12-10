@@ -1,6 +1,6 @@
 # docs/manual — Manual testing & submission program
 
-RasOi is verified two ways: **machine gates** (`tsc`, `verify:phase-c`, `verify:phase-d`, Metro export — all green 7 Dec 2026) and **human gates** (this folder). Machines can prove the code is correct; only a person on a phone can prove the product is true to the demo video and to Green Shift Hacks' judging.
+RasOi is verified two ways: **machine gates** (`tsc`, `verify:phase-c`, `verify:phase-d`, migrations, lint, and export) and **human gates** (this folder). Machines can exercise source behavior; only a person on the release APK can prove the product is true to the demo video and to judging.
 
 **Status legend:** UNRUN = nobody has done it · PASS/FAIL = recorded on a device · UNMEASURED = instrument couldn't capture it (report honestly, never estimate).
 
@@ -22,4 +22,4 @@ RasOi is verified two ways: **machine gates** (`tsc`, `verify:phase-c`, `verify:
 
 **Reading order for the submit week:** 00 → 01 → 02 → 03 (+`../E7-physical-test.md`) → 04 → 05 → 06 → 07 → 08 as needed → 09 → 10 → 11 → 12.
 
-**Honesty notes baked into this program:** notification delivery is UNVERIFIED until a device proves it; the APK size is unknown until EAS prints it; perf targets are goals, not results; zero field users exist; no impact claim beyond "counts what you log, labels estimates honestly" is permitted anywhere, including this folder.
+**Honesty notes baked into this program:** notification delivery is UNVERIFIED until a device proves it; the EAS APK is 145.3 MB (build `e4529ed6`), while performance targets remain unmeasured; zero field users exist; no impact claim beyond “counts what you log, labels estimates honestly” is permitted anywhere, including this folder. The release artifact and machine/human split are summarized in [../release-evidence.md](../release-evidence.md).

@@ -1,7 +1,7 @@
-# E.7 — Physical-Device Test (Day 4, 9 Dec 2026)
+# E.7 — Physical-Device Test
 
-**Status: TO RUN on the actual demo phone. Nothing on this page has been executed.** Full spec Script Parts 1–9 (as pasted) are reproduced here.
-The build to test is the **EAS release build** (not `expo start` dev mode — Metro hides splash timing, bundling, and cold-start costs). Airplane mode must be ON for everything except "What's Next"/Gemini checks, which are out of scope here.
+**Status: UNRUN until a human records results against the 1.0.0 EAS production APK.** The APK exists; its existence does not count as device validation. Full spec Script Parts 1–9 are reproduced here.
+The build to test is the **EAS release build** (not `expo start` dev mode — Metro hides splash timing, bundling, and cold-start costs). Use build `e4529ed6`, version `1.0.0`, version code `7`. Airplane mode must be ON for everything except optional network checks, which are out of scope here.
 
 How to use: for every row write **PASS**, **FAIL**, or **N/A**, plus one line of what you saw. A row with no verdict has not been tested. After the run, append the results to `green-shift-hacks/planning/decision-log.md` as a new "latest, NN" entry — **do not claim any of this in Devpost/submission until every row here is PASS on a real device.**
 

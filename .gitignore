@@ -1,0 +1,23 @@
+# OS and editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Node and generated build output
+node_modules/
+dist/
+.expo/
+web-build/
+android/
+ios/
+*.tsbuildinfo
+
+# Local release artifacts; keep final launch deliverables under brag-output/
+*.apk
+*.aab
