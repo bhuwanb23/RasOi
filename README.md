@@ -1,5 +1,5 @@
 ﻿<p align="center">
-  <img src="RasOi/docs/rasoi-wordmark.png" alt="RasOi — your kitchen, less waste" width="520">
+  <img src="assets/brand/rasoi-wordmark.svg" alt="RasOi — your kitchen, less waste" width="520">
 </p>
 
 # RasOi
@@ -40,6 +40,24 @@ The current production APK was built with EAS on 10 Dec 2026: version `1.0.0`, A
 - [Watch the 60-second launch film](brag-output/brag.mp4) · [poster](brag-output/brag.jpg)
 
 Machine-level release evidence is complete. Physical-device smoke, performance, accessibility, and notification delivery remain human verification gates. See [release evidence](RasOi/docs/release-evidence.md) and the [manual QA program](RasOi/docs/manual/README.md).
+
+## Product visuals
+
+The following assets are checked into the repository and are safe to reference publicly:
+
+<p align="center">
+  <img src="brag-output/brag.jpg" alt="RasOi 60-second launch film poster" width="720">
+</p>
+
+<p align="center">
+  <img src="assets/brand/rasoi-impact-infographic.svg" alt="RasOi impact methodology infographic" width="720">
+</p>
+
+<p align="center">
+  <img src="RasOi/docs/architecture.svg" alt="RasOi on-device architecture diagram" width="720">
+</p>
+
+These are product/brand assets, not physical-device screenshots. Device screenshots remain a human release-build gate and are intentionally not fabricated.
 
 ## Run locally
 
